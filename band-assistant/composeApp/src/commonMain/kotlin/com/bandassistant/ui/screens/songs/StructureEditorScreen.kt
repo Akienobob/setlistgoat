@@ -1,0 +1,419 @@
+package com.bandassistant.ui.screens.songs
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bandassistant.domain.SongSection
+import com.bandassistant.infrastructure.di.ApplicationContext
+import com.bandassistant.metronome.MetronomeEngine
+import com.bandassistant.viewmodel.StructureEditorViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StructureEditorScreen(
+    songId: Long,
+    context: ApplicationContext,
+    metronomeEngine: MetronomeEngine,
+    onBack: () -> Unit
+) {
+    val viewModel = remember { 
+        StructureEditorViewModel(
+            context.structureService(), 
+            context.songService(), 
+            songId, 
+            metronomeEngine
+        ) 
+    }
+    val state by viewModel.state.collectAsState()
+    val isPlaying by viewModel.isPlaying.collectAsState()
+    
+    var editingSection by remember { mutableStateOf<SongSection?>(null) }
+
+    if (editingSection != null) {
+        SectionEditDialog(
+            section = editingSection!!,
+            onDismiss = { editingSection = null },
+            onSave = { updated ->
+                viewModel.updateSection(updated)
+                editingSection = null
+            }
+        )
+    }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                title = { 
+                    val title = (state as? StructureEditorViewModel.State.Success)?.songTitle ?: "Structure"
+                    Text(title, color = Color.White) 
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                    }
+                },
+                actions = {
+                    // Кнопка Play/Stop
+                    IconButton(onClick = { viewModel.togglePlay() }) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Stop" else "Play",
+                            tint = if (isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    
+                    // Заменяем иконку "+" на текстовую кнопку ADD SECTION
+                    TextButton(onClick = viewModel::addSection) {
+                        Text("ADD SECTION", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+
+                    TextButton(onClick = onBack) {
+                        Text("DONE", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            )
+        }
+        // Убрали floatingActionButton
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(modifier = Modifier.fillMaxWidth().widthIn(max = 800.dp)) {
+                
+                if (state is StructureEditorViewModel.State.Success) {
+                    val s = state as StructureEditorViewModel.State.Success
+                    val totalSections = s.sections.size
+                    val incompleteCount = s.sections.count { 
+                        it.measureCount() == null || it.tsNumerator() == null || it.tsDenominator() == null 
+                    }
+                    
+                    val totalSeconds = s.sections.filter { it.measureCount() != null }.sumOf { 
+                        val bpm = s.bpm.toDouble()
+                        val bars = it.measureCount() ?: 0
+                        val num = it.tsNumerator() ?: 4
+                        (bars * num * 60.0) / bpm
+                    }
+                    val minutes = (totalSeconds / 60).toInt()
+                    val seconds = (totalSeconds % 60).toInt()
+                    val durationText = "${minutes}:${seconds.toString().padStart(2, '0')}"
+
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.3f), 
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (incompleteCount == 0 && totalSections > 0) Icons.Default.Timer else Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = if (totalSections == 0 || incompleteCount > 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = when {
+                                        totalSections == 0 -> "No sections yet"
+                                        incompleteCount > 0 -> "Estimated duration: $durationText"
+                                        else -> "Total duration: $durationText"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                if (incompleteCount > 0) {
+                                    Text(
+                                        "$incompleteCount sections need timing data",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.5f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    when (val s = state) {
+                        is StructureEditorViewModel.State.Loading ->
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+
+                        is StructureEditorViewModel.State.Error ->
+                            Text("Error: ${s.message}", color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center))
+
+                        is StructureEditorViewModel.State.Success -> {
+                            if (s.sections.isEmpty()) {
+                                Text("No sections. Tap ADD SECTION to start.", color = Color.White.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center))
+                            } else {
+                                LazyColumn(
+                                    contentPadding = PaddingValues(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    itemsIndexed(s.sections, key = { _, sec -> sec.id() }) { index, section ->
+                                        SectionCard(
+                                            section = section,
+                                            isFirst = index == 0,
+                                            isLast = index == s.sections.size - 1,
+                                            onEdit = { editingSection = section },
+                                            onDuplicate = { viewModel.duplicateSection(section.id()) },
+                                            onMoveUp = { viewModel.moveUp(section.id()) },
+                                            onMoveDown = { viewModel.moveDown(section.id()) },
+                                            onDelete = { viewModel.deleteSection(section.id()) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    DisposableEffect(Unit) { onDispose { viewModel.dispose() } }
+}
+
+@Composable
+private fun SectionCard(
+    section: SongSection,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val isIncomplete = section.measureCount() == null || section.tsNumerator() == null || section.tsDenominator() == null
+
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = if (isIncomplete) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.15f),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text(
+                            section.type().displayName().uppercase(),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            color = if (isIncomplete) Color.White else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (section.label().isNotBlank() && section.label() != section.type().displayName()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(section.label(), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+                    }
+                }
+                
+                Spacer(Modifier.height(8.dp))
+                
+                if (isIncomplete) {
+                    Text("Incomplete musical data", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f))
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(14.dp), tint = Color.White.copy(alpha = 0.5f))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "${section.measureCount()} bars  •  ${section.tsNumerator()}/${section.tsDenominator()}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                IconButton(onClick = onDuplicate) {
+                    Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(18.dp), tint = Color.White.copy(alpha = 0.5f))
+                }
+                IconButton(onClick = onMoveUp, enabled = !isFirst) {
+                    Icon(Icons.Default.ArrowUpward, "Up", modifier = Modifier.size(18.dp), tint = if (isFirst) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+                }
+                IconButton(onClick = onMoveDown, enabled = !isLast) {
+                    Icon(Icons.Default.ArrowDownward, "Down", modifier = Modifier.size(18.dp), tint = if (isLast) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SectionEditDialog(
+    section: SongSection,
+    onDismiss: () -> Unit,
+    onSave: (SongSection) -> Unit
+) {
+    var type by remember { mutableStateOf(section.type()) }
+    var customName by remember { mutableStateOf(if (type is SongSection.SectionType.Custom) (type as SongSection.SectionType.Custom).name() else "") }
+    var label by remember { mutableStateOf(section.label()) }
+    var bars by remember { mutableStateOf(section.measureCount()?.toString() ?: "") }
+    var tsNum by remember { mutableStateOf(section.tsNumerator()?.toString() ?: "4") }
+    var tsDen by remember { mutableStateOf(section.tsDenominator()?.toString() ?: "4") }
+    var lyrics by remember { mutableStateOf(section.lyrics() ?: "") }
+    var notes by remember { mutableStateOf(section.notes() ?: "") }
+
+    val sectionTypes = listOf(
+        SongSection.SectionType.Intro(),
+        SongSection.SectionType.Verse(),
+        SongSection.SectionType.Chorus(),
+        SongSection.SectionType.Bridge(),
+        SongSection.SectionType.Outro(),
+        SongSection.SectionType.Custom("Custom")
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Section") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    Text("Section Type", style = MaterialTheme.typography.labelMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(sectionTypes) { t ->
+                            val isSelected = (t::class == type::class)
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { 
+                                    type = t
+                                    if (label == section.type().displayName() || label.isBlank()) {
+                                        label = t.displayName()
+                                    }
+                                },
+                                label = { Text(if (t is SongSection.SectionType.Custom) "Custom" else t.displayName()) }
+                            )
+                        }
+                    }
+                }
+
+                if (type is SongSection.SectionType.Custom) {
+                    item {
+                        OutlinedTextField(
+                            value = customName,
+                            onValueChange = { customName = it },
+                            label = { Text("Custom Type Name") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+                }
+
+                item {
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it },
+                        label = { Text("Display Label") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
+                
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = bars,
+                            onValueChange = { if (it.all { c -> c.isDigit() }) bars = it },
+                            label = { Text("Bars") },
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                        OutlinedTextField(
+                            value = tsNum,
+                            onValueChange = { if (it.all { c -> c.isDigit() }) tsNum = it },
+                            label = { Text("Num.") },
+                            modifier = Modifier.weight(0.7f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                        Text("/", modifier = Modifier.align(Alignment.CenterVertically))
+                        OutlinedTextField(
+                            value = tsDen,
+                            onValueChange = { if (it.all { c -> c.isDigit() }) tsDen = it },
+                            label = { Text("Den.") },
+                            modifier = Modifier.weight(0.7f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                    }
+                }
+                
+                item {
+                    OutlinedTextField(
+                        value = lyrics,
+                        onValueChange = { lyrics = it },
+                        label = { Text("Lyrics Cue") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                }
+                
+                item {
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Notes") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val finalType = if (type is SongSection.SectionType.Custom) {
+                        SongSection.SectionType.Custom(customName.ifBlank { "Custom" })
+                    } else {
+                        type
+                    }
+
+                    val finalSection = SongSection(
+                        section.id(),
+                        section.songId(),
+                        finalType,
+                        label,
+                        section.orderIndex(),
+                        bars.toIntOrNull(),
+                        tsNum.toIntOrNull(),
+                        tsDen.toIntOrNull(),
+                        section.keyOverride(),
+                        lyrics,
+                        notes
+                    )
+                    onSave(finalSection)
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
