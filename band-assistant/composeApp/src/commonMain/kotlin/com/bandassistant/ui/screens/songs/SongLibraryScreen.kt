@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bandassistant.domain.Song
+import com.bandassistant.util.PlatformFileHandler
 import com.bandassistant.viewmodel.AppViewModel
 import com.bandassistant.viewmodel.SongLibraryViewModel
 
@@ -110,7 +111,11 @@ fun SongLibraryScreen(
                                         onEdit = { appViewModel.navigate(AppViewModel.Screen.SongEditor(song.id())) },
                                         onStructure = { appViewModel.navigate(AppViewModel.Screen.StructureEditor(song.id())) },
                                         onDelete = { viewModel.deleteSong(song.id()) },
-                                        onPrint = { appViewModel.setlistViewModel.printSong(song.id(), appViewModel.fileHandler) }
+                                        onShareReport = { appViewModel.setlistViewModel.shareSongReport(song.id(), appViewModel.fileHandler) },
+                                        onSaveReport = { appViewModel.setlistViewModel.saveSongReport(song.id(), appViewModel.fileHandler) },
+                                        onPrintReport = { appViewModel.setlistViewModel.printSongReport(song.id(), appViewModel.fileHandler) },
+                                        onCopyReport = { appViewModel.setlistViewModel.copySongReportToClipboard(song.id(), appViewModel.fileHandler) },
+                                        onExportJson = { /* Future: song-only export if needed */ }
                                     )
                                 }
                             }
@@ -129,9 +134,14 @@ private fun SongCard(
     onEdit: () -> Unit,
     onStructure: () -> Unit,
     onDelete: () -> Unit,
-    onPrint: () -> Unit
+    onShareReport: () -> Unit,
+    onSaveReport: () -> Unit,
+    onPrintReport: () -> Unit,
+    onCopyReport: () -> Unit,
+    onExportJson: () -> Unit
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showShareMenu by remember { mutableStateOf(false) }
 
     if (showDeleteDialog) {
         AlertDialog(
@@ -213,13 +223,34 @@ private fun SongCard(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Print Song Report") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = onPrint) {
-                        Icon(Icons.Default.Print, "Print song", tint = MaterialTheme.colorScheme.primary)
+                Box {
+                    IconButton(onClick = { showShareMenu = true }) {
+                        Icon(Icons.Default.Share, "Share", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    DropdownMenu(
+                        expanded = showShareMenu,
+                        onDismissRequest = { showShareMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("📋 Copy Report") },
+                            onClick = { onCopyReport(); showShareMenu = false },
+                            leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("📤 Share Report File") },
+                            onClick = { onShareReport(); showShareMenu = false },
+                            leadingIcon = { Icon(Icons.Default.Share, null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("🖨️ Print / Save PDF") },
+                            onClick = { onPrintReport(); showShareMenu = false },
+                            leadingIcon = { Icon(Icons.Default.Print, null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("💾 Save Report to Disk") },
+                            onClick = { onSaveReport(); showShareMenu = false },
+                            leadingIcon = { Icon(Icons.Default.Save, null) }
+                        )
                     }
                 }
 

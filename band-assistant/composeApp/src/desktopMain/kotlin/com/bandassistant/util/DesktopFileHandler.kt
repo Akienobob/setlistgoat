@@ -10,7 +10,7 @@ import java.awt.datatransfer.StringSelection
 class DesktopFileHandler(private val frame: Frame? = null) : PlatformFileHandler {
 
     override fun saveFile(fileName: String, content: String, mimeType: String) {
-        val fileDialog = FileDialog(frame, "Save Backup", FileDialog.SAVE)
+        val fileDialog = FileDialog(frame, "Save File", FileDialog.SAVE)
         fileDialog.file = fileName
         fileDialog.isVisible = true
         
@@ -22,25 +22,52 @@ class DesktopFileHandler(private val frame: Frame? = null) : PlatformFileHandler
         }
     }
 
-    override fun shareText(title: String, content: String) {
-        // Копируем в буфер обмена для удобства вставки в мессенджеры
-        val selection = StringSelection(content)
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+    override fun shareFile(fileName: String, content: String, mimeType: String) {
+        // On desktop, "sharing" a file is best done by saving to tmp and showing in explorer
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "BandAssistant")
+        if (!tempDir.exists()) tempDir.mkdirs()
         
-        // Также открываем временный файл, чтобы пользователь мог видеть, что он копирует
+        val tempFile = File(tempDir, fileName)
+        tempFile.writeText(content)
+        
+        val os = System.getProperty("os.name").lowercase()
+        try {
+            if (os.contains("win")) {
+                // Windows: Open explorer and select the file
+                Runtime.getRuntime().exec("explorer.exe /select,\"${tempFile.absolutePath}\"")
+            } else if (os.contains("mac")) {
+                // macOS: Open Finder and select the file
+                Runtime.getRuntime().exec(arrayOf("open", "-R", tempFile.absolutePath))
+            } else {
+                // Linux / Others: Just open the folder
+                Desktop.getDesktop().browse(tempFile.parentFile.toURI())
+            }
+        } catch (e: Exception) {
+            Desktop.getDesktop().browse(tempFile.parentFile.toURI())
+        }
+    }
+
+    override fun shareText(title: String, content: String) {
+        copyToClipboard(content)
         val tempFile = File.createTempFile("share_", ".txt")
         tempFile.writeText(content)
         Desktop.getDesktop().open(tempFile)
     }
 
     override fun printText(title: String, content: String) {
-        val tempFile = File.createTempFile("print_", ".txt")
-        tempFile.writeText(content)
-        Desktop.getDesktop().print(tempFile)
+        val htmlContent = if (content.trim().startsWith("<!DOCTYPE html>")) {
+            content.replace("</body>", "<script>window.print();</script></body>")
+        } else {
+            "<html><body><pre>$content</pre><script>window.print();</script></body></html>"
+        }
+        
+        val tempFile = File.createTempFile("print_", ".html")
+        tempFile.writeText(htmlContent)
+        Desktop.getDesktop().browse(tempFile.toURI())
     }
 
     override fun pickFile(onContentReceived: (String?) -> Unit) {
-        val fileDialog = FileDialog(frame, "Import Data", FileDialog.LOAD)
+        val fileDialog = FileDialog(frame, "Open File", FileDialog.LOAD)
         fileDialog.isVisible = true
         
         val selectedFile = fileDialog.file
@@ -51,5 +78,10 @@ class DesktopFileHandler(private val frame: Frame? = null) : PlatformFileHandler
         } else {
             onContentReceived(null)
         }
+    }
+
+    override fun copyToClipboard(text: String) {
+        val selection = StringSelection(text)
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
     }
 }

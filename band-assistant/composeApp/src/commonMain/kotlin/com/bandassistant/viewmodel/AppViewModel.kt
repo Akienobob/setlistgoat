@@ -14,6 +14,7 @@ class AppViewModel(
 ) {
 
     sealed interface Screen {
+        data object Splash : Screen
         data object SongLibrary : Screen
         data class SongEditor(val songId: Long) : Screen
         data class StructureEditor(val songId: Long) : Screen
@@ -22,7 +23,7 @@ class AppViewModel(
         data object Metronome : Screen
     }
 
-    private val _currentScreen = MutableStateFlow<Screen>(Screen.SongLibrary)
+    private val _currentScreen = MutableStateFlow<Screen>(Screen.Splash)
     val currentScreen: StateFlow<Screen> = _currentScreen.asStateFlow()
 
     private val backStack = ArrayDeque<Screen>()
@@ -33,7 +34,8 @@ class AppViewModel(
             context.setlistService(), 
             context.songService(),
             context.structureService(),
-            context.exportService()
+            context.exportService(),
+            context.settingsService()
         ) 
     }
     

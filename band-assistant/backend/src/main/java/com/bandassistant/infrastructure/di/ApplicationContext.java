@@ -6,35 +6,27 @@ import com.bandassistant.repository.*;
 import com.bandassistant.service.*;
 
 import javax.sql.DataSource;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
 
 /**
  * Application-level dependency injection container.
- *
- * <p>Uses constructor injection throughout — no reflection, no magic.
- * All objects are singletons within a single application context instance.
- *
- * <p>To swap SQLite for another database, replace {@link DatabaseConfig}
- * and provide a different {@link DataSource} — nothing else changes.
- *
- * <p>Usage:
- * <pre>{@code
- *   var ctx = ApplicationContext.create("band-assistant.db");
- *   var songs = ctx.songService().getAllSongs();
- * }</pre>
  */
-public class ApplicationContext {
+public class ApplicationContext implements AutoCloseable {
 
-    // ── Infrastructure ────────────────────────────────────────────────────────
     private final DataSource dataSource;
     private final JdbcHelper jdbcHelper;
+    private Connection keepAliveConnection; 
 
-    // ── Repositories ──────────────────────────────────────────────────────────
     private final SongRepository songRepository;
     private final SectionRepository sectionRepository;
     private final VariantRepository variantRepository;
     private final SetlistRepository setlistRepository;
+    private final SettingsRepository settingsRepository;
 
-    // ── Services ──────────────────────────────────────────────────────────────
     private final SongService songService;
     private final StructureService structureService;
     private final VariantService variantService;
@@ -42,21 +34,30 @@ public class ApplicationContext {
     private final MetronomeService metronomeService;
     private final TimelineService timelineService;
     private final ExportService exportService;
+    private final SettingsService settingsService;
 
     private ApplicationContext(String dbPath) {
-        // Infrastructure
         var dbConfig = new DatabaseConfig(dbPath);
         this.dataSource = dbConfig.dataSource();
         this.jdbcHelper = new JdbcHelper(dataSource);
+
+        // Для тестов держим одно соединение открытым
+        if (dbPath.contains("test") || dbPath.equals(":memory:")) {
+            try {
+                this.keepAliveConnection = dataSource.getConnection();
+            } catch (SQLException e) {
+                // ignore
+            }
+        }
+
         dbConfig.initSchema(jdbcHelper);
 
-        // Repositories
         this.songRepository    = new SongRepository(jdbcHelper);
         this.sectionRepository = new SectionRepository(jdbcHelper);
         this.variantRepository = new VariantRepository(jdbcHelper);
         this.setlistRepository = new SetlistRepository(jdbcHelper);
+        this.settingsRepository = new SettingsRepository(jdbcHelper);
 
-        // Services
         this.songService      = new SongService(songRepository);
         this.structureService = new StructureService(sectionRepository, songRepository);
         this.variantService   = new VariantService(variantRepository, songRepository);
@@ -64,19 +65,38 @@ public class ApplicationContext {
         this.metronomeService = new MetronomeService();
         this.timelineService  = new TimelineService();
         this.exportService    = new ExportService(songService, setlistService, structureService);
+        this.settingsService  = new SettingsService(settingsRepository);
     }
 
-    /** Factory method — preferred entry point. */
     public static ApplicationContext create(String dbPath) {
         return new ApplicationContext(dbPath);
     }
 
-    /** Convenience factory for in-memory SQLite database (tests / demos). */
+    /** 
+     * Создаем временный файл для тестов - это самый надежный способ обеспечить 
+     * персистентность таблиц между соединениями в тестах.
+     */
     public static ApplicationContext inMemory() {
-        return new ApplicationContext(":memory:");
+        try {
+            Path tempDep = Files.createTempFile("band_assistant_test_", ".db");
+            tempDep.toFile().deleteOnExit();
+            return new ApplicationContext(tempDep.toAbsolutePath().toString());
+        } catch (IOException e) {
+            // fallback to memory if temp file fails
+            return new ApplicationContext(":memory:");
+        }
     }
 
-    // ── Public accessors ──────────────────────────────────────────────────────
+    @Override
+    public void close() {
+        if (keepAliveConnection != null) {
+            try {
+                keepAliveConnection.close();
+            } catch (SQLException e) {
+                // ignore
+            }
+        }
+    }
 
     public SongService songService()           { return songService; }
     public StructureService structureService() { return structureService; }
@@ -85,6 +105,7 @@ public class ApplicationContext {
     public MetronomeService metronomeService() { return metronomeService; }
     public TimelineService timelineService()   { return timelineService; }
     public ExportService exportService()       { return exportService; }
+    public SettingsService settingsService()   { return settingsService; }
 
     public SongRepository songRepository()       { return songRepository; }
     public SectionRepository sectionRepository() { return sectionRepository; }

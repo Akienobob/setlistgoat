@@ -1,6 +1,6 @@
 package com.bandassistant.service;
 
-import com.bandassistant.infrastructure.di.ApplicationContext;
+import com.bandassistant.BaseIntegrationTest;
 import org.junit.jupiter.api.*;
 
 import java.util.NoSuchElementException;
@@ -8,14 +8,7 @@ import java.util.NoSuchElementException;
 import static org.junit.jupiter.api.Assertions.*;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class SongServiceIntegrationTest {
-
-    private static ApplicationContext ctx;
-
-    @BeforeAll
-    static void setup() {
-        ctx = ApplicationContext.inMemory();
-    }
+class SongServiceIntegrationTest extends BaseIntegrationTest {
 
     @Test @Order(1)
     void createSong_persistsAndReturnsWithId() {

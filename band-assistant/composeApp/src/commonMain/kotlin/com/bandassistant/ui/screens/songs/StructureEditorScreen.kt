@@ -1,11 +1,15 @@
 package com.bandassistant.ui.screens.songs
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -14,11 +18,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.bandassistant.domain.SongSection
 import com.bandassistant.infrastructure.di.ApplicationContext
 import com.bandassistant.metronome.MetronomeEngine
@@ -43,6 +51,10 @@ fun StructureEditorScreen(
     val state by viewModel.state.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     
+    val lazyListState = rememberLazyListState()
+    var draggingItemIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffset by remember { mutableStateOf(0f) }
+
     var editingSection by remember { mutableStateOf<SongSection?>(null) }
 
     if (editingSection != null) {
@@ -70,7 +82,6 @@ fun StructureEditorScreen(
                     }
                 },
                 actions = {
-                    // Кнопка Play/Stop
                     IconButton(onClick = { viewModel.togglePlay() }) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
@@ -79,7 +90,6 @@ fun StructureEditorScreen(
                         )
                     }
                     
-                    // Заменяем иконку "+" на текстовую кнопку ADD SECTION
                     TextButton(onClick = viewModel::addSection) {
                         Text("ADD SECTION", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
@@ -91,7 +101,6 @@ fun StructureEditorScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }
-        // Убрали floatingActionButton
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 800.dp)) {
@@ -161,20 +170,66 @@ fun StructureEditorScreen(
                                 Text("No sections. Tap ADD SECTION to start.", color = Color.White.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center))
                             } else {
                                 LazyColumn(
+                                    state = lazyListState,
                                     contentPadding = PaddingValues(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.pointerInput(Unit) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { offset ->
+                                                dragOffset = 0f
+                                                lazyListState.layoutInfo.visibleItemsInfo
+                                                    .firstOrNull { item -> offset.y.toInt() in item.offset..(item.offset + item.size) }
+                                                    ?.let { item -> draggingItemIndex = item.index }
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragOffset += dragAmount.y
+                                                
+                                                val currentDraggingIndex = draggingItemIndex ?: return@detectDragGesturesAfterLongPress
+                                                val draggingItemInfo = lazyListState.layoutInfo.visibleItemsInfo
+                                                    .find { it.index == currentDraggingIndex } ?: return@detectDragGesturesAfterLongPress
+                                                
+                                                val targetItem = lazyListState.layoutInfo.visibleItemsInfo
+                                                    .find { item -> 
+                                                        item.index != currentDraggingIndex && 
+                                                        (draggingItemInfo.offset + dragOffset).toInt() in item.offset..(item.offset + item.size)
+                                                    }
+                                                
+                                                if (targetItem != null) {
+                                                    viewModel.moveSection(currentDraggingIndex, targetItem.index)
+                                                    draggingItemIndex = targetItem.index
+                                                    dragOffset = 0f
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                draggingItemIndex = null
+                                                dragOffset = 0f
+                                                viewModel.commitReorder()
+                                            },
+                                            onDragCancel = {
+                                                draggingItemIndex = null
+                                                dragOffset = 0f
+                                            }
+                                        )
+                                    }
                                 ) {
                                     itemsIndexed(s.sections, key = { _, sec -> sec.id() }) { index, section ->
-                                        SectionCard(
-                                            section = section,
-                                            isFirst = index == 0,
-                                            isLast = index == s.sections.size - 1,
-                                            onEdit = { editingSection = section },
-                                            onDuplicate = { viewModel.duplicateSection(section.id()) },
-                                            onMoveUp = { viewModel.moveUp(section.id()) },
-                                            onMoveDown = { viewModel.moveDown(section.id()) },
-                                            onDelete = { viewModel.deleteSection(section.id()) }
-                                        )
+                                        val isDragging = index == draggingItemIndex
+                                        
+                                        Box(Modifier.animateItem().zIndex(if (isDragging) 1f else 0f)) {
+                                            SectionCard(
+                                                section = section,
+                                                isDragging = isDragging,
+                                                dragOffset = if (isDragging) dragOffset else 0f,
+                                                isFirst = index == 0,
+                                                isLast = index == s.sections.size - 1,
+                                                onEdit = { editingSection = section },
+                                                onDuplicate = { viewModel.duplicateSection(section.id()) },
+                                                onMoveUp = { viewModel.moveUp(section.id()) },
+                                                onMoveDown = { viewModel.moveDown(section.id()) },
+                                                onDelete = { viewModel.deleteSection(section.id()) }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -188,9 +243,12 @@ fun StructureEditorScreen(
     DisposableEffect(Unit) { onDispose { viewModel.dispose() } }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SectionCard(
     section: SongSection,
+    isDragging: Boolean = false,
+    dragOffset: Float = 0f,
     isFirst: Boolean,
     isLast: Boolean,
     onEdit: () -> Unit,
@@ -200,16 +258,38 @@ private fun SectionCard(
     onDelete: () -> Unit
 ) {
     val isIncomplete = section.measureCount() == null || section.tsNumerator() == null || section.tsDenominator() == null
+    val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation, shape = MaterialTheme.shapes.medium)
+            .graphicsLayer { translationY = dragOffset }
+            .clickable(onClick = onEdit),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDragging) 
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f) 
+                else MaterialTheme.colorScheme.surfaceVariant
+        )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                tooltip = { PlainTooltip { Text("Long press to drag and reorder") } },
+                state = rememberTooltipState()
+            ) {
+                Icon(
+                    Icons.Default.Reorder, 
+                    contentDescription = "Drag to reorder",
+                    tint = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp)
+                )
+            }
+
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -248,17 +328,44 @@ private fun SectionCard(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                IconButton(onClick = onDuplicate) {
-                    Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(18.dp), tint = Color.White.copy(alpha = 0.5f))
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Duplicate this section") } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = onDuplicate) {
+                        Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(18.dp), tint = Color.White.copy(alpha = 0.5f))
+                    }
                 }
-                IconButton(onClick = onMoveUp, enabled = !isFirst) {
-                    Icon(Icons.Default.ArrowUpward, "Up", modifier = Modifier.size(18.dp), tint = if (isFirst) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+                
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Move Up") } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = onMoveUp, enabled = !isFirst) {
+                        Icon(Icons.Default.ArrowUpward, "Up", modifier = Modifier.size(18.dp), tint = if (isFirst) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+                    }
                 }
-                IconButton(onClick = onMoveDown, enabled = !isLast) {
-                    Icon(Icons.Default.ArrowDownward, "Down", modifier = Modifier.size(18.dp), tint = if (isLast) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Move Down") } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = onMoveDown, enabled = !isLast) {
+                        Icon(Icons.Default.ArrowDownward, "Down", modifier = Modifier.size(18.dp), tint = if (isLast) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+                    }
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Delete section") } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }

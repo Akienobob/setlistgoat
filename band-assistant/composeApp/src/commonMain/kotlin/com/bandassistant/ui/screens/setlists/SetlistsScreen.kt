@@ -58,8 +58,12 @@ fun SetlistsScreen(
             },
             onMove = viewModel::moveItem,
             onCommitReorder = viewModel::commitReorder,
-            onShare = { viewModel.shareCurrentSetlist(fileHandler) },
-            onPrint = { viewModel.printCurrentSetlist(fileHandler) }
+            onShareReport = { viewModel.shareSetlistReport(fileHandler) },
+            onSaveReport = { viewModel.saveSetlistReport(fileHandler) },
+            onPrintReport = { viewModel.printSetlistReport(fileHandler) },
+            onCopyReport = { viewModel.copySetlistReportToClipboard(fileHandler) },
+            onExportJson = { viewModel.exportSetlistJson(fileHandler) },
+            onSongClick = { appViewModel.navigate(AppViewModel.Screen.StructureEditor(it)) }
         )
     } else {
         SetlistListScreen(
@@ -68,7 +72,12 @@ fun SetlistsScreen(
             onCreate = viewModel::createSetlist,
             onDelete = viewModel::deleteSetlist,
             onBackup = { viewModel.backupAll(fileHandler) },
-            onImport = { viewModel.importData(fileHandler) }
+            onImport = { viewModel.importData(fileHandler) },
+            onShareSetlist = { id -> viewModel.shareSetlistReportById(id, fileHandler) },
+            onPrintSetlist = { id -> viewModel.printSetlistReportById(id, fileHandler) },
+            onCopySetlist  = { id -> viewModel.copySetlistReportToClipboardById(id, fileHandler) },
+            onSaveSetlist  = { id -> viewModel.saveSetlistReportById(id, fileHandler) },
+            onExportSetlist = { id -> viewModel.exportSetlistJsonById(id, fileHandler) }
         )
     }
 
@@ -83,7 +92,12 @@ private fun SetlistListScreen(
     onCreate: (String) -> Unit,
     onDelete: (Long) -> Unit,
     onBackup: () -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onShareSetlist: (Long) -> Unit,
+    onPrintSetlist: (Long) -> Unit,
+    onCopySetlist: (Long) -> Unit,
+    onSaveSetlist: (Long) -> Unit,
+    onExportSetlist: (Long) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var newName    by remember { mutableStateOf("") }
@@ -121,7 +135,7 @@ private fun SetlistListScreen(
                 actions = {
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Import Data") } },
+                        tooltip = { PlainTooltip { Text("Import Backup Data") } },
                         state = rememberTooltipState()
                     ) {
                         IconButton(onClick = onImport) {
@@ -130,15 +144,21 @@ private fun SetlistListScreen(
                     }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Backup All") } },
+                        tooltip = { PlainTooltip { Text("Full JSON Backup") } },
                         state = rememberTooltipState()
                     ) {
                         IconButton(onClick = onBackup) {
                             Icon(Icons.Default.Backup, "Backup All", tint = Color.White)
                         }
                     }
-                    TextButton(onClick = { showDialog = true }) {
-                        Text("NEW SETLIST", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Create a new setlist") } },
+                        state = rememberTooltipState()
+                    ) {
+                        TextButton(onClick = { showDialog = true }) {
+                            Text("NEW SETLIST", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -168,7 +188,12 @@ private fun SetlistListScreen(
                                 SetlistCard(
                                     setlist = setlist, 
                                     onClick = { onOpen(setlist.id()) },
-                                    onDelete = { onDelete(setlist.id()) }
+                                    onDelete = { onDelete(setlist.id()) },
+                                    onShare = { onShareSetlist(setlist.id()) },
+                                    onPrint = { onPrintSetlist(setlist.id()) },
+                                    onCopy  = { onCopySetlist(setlist.id()) },
+                                    onSave  = { onSaveSetlist(setlist.id()) },
+                                    onExport = { onExportSetlist(setlist.id()) }
                                 )
                             }
                         }
@@ -180,7 +205,35 @@ private fun SetlistListScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SetlistCard(setlist: Setlist, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun SetlistCard(
+    setlist: Setlist, 
+    onClick: () -> Unit, 
+    onDelete: () -> Unit,
+    onShare: () -> Unit,
+    onPrint: () -> Unit,
+    onCopy: () -> Unit,
+    onSave: () -> Unit,
+    onExport: () -> Unit
+) {
+    var showShareMenu by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete Setlist") },
+            text = { Text("Delete \"${setlist.name()}\"? This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { showDeleteDialog = false; onDelete() }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -188,7 +241,7 @@ private fun SetlistCard(setlist: Setlist, onClick: () -> Unit, onDelete: () -> U
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Row(
-            modifier = Modifier.padding(20.dp).fillMaxWidth(),
+            modifier = Modifier.padding(12.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -203,8 +256,58 @@ private fun SetlistCard(setlist: Setlist, onClick: () -> Unit, onDelete: () -> U
                     )
                 }
             }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+            
+            Box {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Share or Print Setlist") } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = { showShareMenu = true }) {
+                        Icon(Icons.Default.Share, "Share", tint = Color.White.copy(alpha = 0.7f))
+                    }
+                }
+                DropdownMenu(
+                    expanded = showShareMenu,
+                    onDismissRequest = { showShareMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("📋 Copy Report") },
+                        onClick = { onCopy(); showShareMenu = false },
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("📤 Share Report File") },
+                        onClick = { onShare(); showShareMenu = false },
+                        leadingIcon = { Icon(Icons.Default.Share, null) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("🖨️ Print / Save PDF") },
+                        onClick = { onPrint(); showShareMenu = false },
+                        leadingIcon = { Icon(Icons.Default.Print, null) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("💾 Save Report to Disk") },
+                        onClick = { onSave(); showShareMenu = false },
+                        leadingIcon = { Icon(Icons.Default.Save, null) }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("⚙️ Export JSON (Data)") },
+                        onClick = { onExport(); showShareMenu = false },
+                        leadingIcon = { Icon(Icons.Default.Code, null) }
+                    )
+                }
+            }
+
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                tooltip = { PlainTooltip { Text("Delete setlist") } },
+                state = rememberTooltipState()
+            ) {
+                IconButton(onClick = { showDeleteDialog = true }) {
+                    Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                }
             }
         }
     }
@@ -221,8 +324,12 @@ private fun SetlistDetailScreen(
     onDeleteSetlist: () -> Unit,
     onMove: (Int, Int) -> Unit,
     onCommitReorder: () -> Unit,
-    onShare: () -> Unit,
-    onPrint: () -> Unit
+    onShareReport: () -> Unit,
+    onSaveReport: () -> Unit,
+    onPrintReport: () -> Unit,
+    onCopyReport: () -> Unit,
+    onExportJson: () -> Unit,
+    onSongClick: (Long) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var notes by remember(state.setlist) { mutableStateOf(state.setlist?.notes() ?: "") }
@@ -233,6 +340,8 @@ private fun SetlistDetailScreen(
 
     val currentOnMove by rememberUpdatedState(onMove)
     val currentOnCommitReorder by rememberUpdatedState(onCommitReorder)
+
+    var showShareMenu by remember { mutableStateOf(false) }
 
     if (showAddDialog) {
         AddSongDialog(
@@ -254,29 +363,65 @@ private fun SetlistDetailScreen(
                     }
                 },
                 actions = {
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Print Setlist (Text)") } },
-                        state = rememberTooltipState()
-                    ) {
-                        IconButton(onClick = onPrint) {
-                            Icon(Icons.Default.Print, "Print", tint = Color.White)
+                    Box {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Share or Print Setlist") } },
+                            state = rememberTooltipState()
+                        ) {
+                            IconButton(onClick = { showShareMenu = true }) {
+                                Icon(Icons.Default.Share, "Share", tint = Color.White)
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = showShareMenu,
+                            onDismissRequest = { showShareMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("📋 Copy Report") },
+                                onClick = { onCopyReport(); showShareMenu = false },
+                                leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📤 Share Report File") },
+                                onClick = { onShareReport(); showShareMenu = false },
+                                leadingIcon = { Icon(Icons.Default.Share, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🖨️ Print / Save PDF") },
+                                onClick = { onPrintReport(); showShareMenu = false },
+                                leadingIcon = { Icon(Icons.Default.Print, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("💾 Save Report to Disk") },
+                                onClick = { onSaveReport(); showShareMenu = false },
+                                leadingIcon = { Icon(Icons.Default.Save, null) }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("⚙️ Export JSON (Data)") },
+                                onClick = { onExportJson(); showShareMenu = false },
+                                leadingIcon = { Icon(Icons.Default.Code, null) }
+                            )
                         }
                     }
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Export Setlist (JSON)") } },
+                        tooltip = { PlainTooltip { Text("Delete this setlist") } },
                         state = rememberTooltipState()
                     ) {
-                        IconButton(onClick = onShare) {
-                            Icon(Icons.Default.Share, "Share", tint = Color.White)
+                        IconButton(onClick = onDeleteSetlist) {
+                            Icon(Icons.Default.Delete, "Delete Setlist", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
                         }
                     }
-                    IconButton(onClick = onDeleteSetlist) {
-                        Icon(Icons.Default.Delete, "Delete Setlist", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
-                    }
-                    TextButton(onClick = { showAddDialog = true }) {
-                        Text("ADD SONG", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Add song from library") } },
+                        state = rememberTooltipState()
+                    ) {
+                        TextButton(onClick = { showAddDialog = true }) {
+                            Text("ADD SONG", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -389,7 +534,8 @@ private fun SetlistDetailScreen(
                                     song     = song,
                                     isDragging = isDragging,
                                     dragOffset = if (isDragging) dragOffset else 0f,
-                                    onRemove = { onRemoveItem(item.id()) }
+                                    onRemove = { onRemoveItem(item.id()) },
+                                    onClick  = { onSongClick(item.songId()) }
                                 )
                             }
                         }
@@ -400,6 +546,7 @@ private fun SetlistDetailScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SetlistItemCard(
     position: Int,
@@ -407,11 +554,13 @@ private fun SetlistItemCard(
     song: Song?,
     isDragging: Boolean = false,
     dragOffset: Float = 0f,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onClick: () -> Unit
 ) {
     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
     
     Card(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .shadow(elevation, shape = MaterialTheme.shapes.medium)
@@ -454,8 +603,14 @@ private fun SetlistItemCard(
                     song?.key()?.let { SongChip(it) }
                 }
             }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Default.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                tooltip = { PlainTooltip { Text("Remove from setlist") } },
+                state = rememberTooltipState()
+            ) {
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Default.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                }
             }
         }
     }

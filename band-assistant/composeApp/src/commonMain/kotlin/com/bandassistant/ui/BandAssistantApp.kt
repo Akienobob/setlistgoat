@@ -1,5 +1,7 @@
 package com.bandassistant.ui
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
@@ -15,12 +18,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bandassistant.ui.screens.metronome.MetronomeScreen
 import com.bandassistant.ui.screens.setlists.SetlistsScreen
 import com.bandassistant.ui.screens.songs.SongEditorScreen
@@ -30,8 +35,8 @@ import com.bandassistant.ui.theme.BandAssistantTheme
 import com.bandassistant.ui.utils.PlatformBackHandler
 import com.bandassistant.viewmodel.AppViewModel
 import org.jetbrains.compose.resources.painterResource
-import bandassistant.composeapp.generated.resources.Res
-import bandassistant.composeapp.generated.resources.bg_studio
+import bandassistant.composeapp.generated.resources.*
+import kotlinx.coroutines.delay
 
 private data class NavItem(
     val label: String,
@@ -50,85 +55,135 @@ fun BandAssistantApp(appViewModel: AppViewModel) {
     BandAssistantTheme {
         val screen by appViewModel.currentScreen.collectAsState()
 
-        val isRootScreen = screen is AppViewModel.Screen.SongLibrary
-                || screen is AppViewModel.Screen.Setlists
-                || screen is AppViewModel.Screen.Metronome
-
-        PlatformBackHandler(enabled = !isRootScreen) {
-            appViewModel.navigateBack()
+        if (screen is AppViewModel.Screen.Splash) {
+            SplashScreen(onFinished = { appViewModel.replace(AppViewModel.Screen.SongLibrary) })
+        } else {
+            MainAppContent(appViewModel, screen)
         }
+    }
+}
 
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-        ) {
-            Image(
-                painter = painterResource(Res.drawable.bg_studio),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.5f 
-            )
+@Composable
+private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Screen) {
+    val isRootScreen = screen is AppViewModel.Screen.SongLibrary
+            || screen is AppViewModel.Screen.Setlists
+            || screen is AppViewModel.Screen.Metronome
 
+    PlatformBackHandler(enabled = !isRootScreen) {
+        appViewModel.navigateBack()
+    }
+
+    Box(modifier = Modifier
+        .fillMaxSize()
+        .background(Color.Black)
+        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+    ) {
+        Image(
+            painter = painterResource(Res.drawable.bg_studio),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            alpha = 0.5f 
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.3f),
+                            Color.Black.copy(alpha = 0.8f)
+                        )
+                    )
+                )
+        )
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                if (isRootScreen) {
+                    BottomAppBar(appViewModel, screen)
+                }
+            }
+        ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.3f),
-                                Color.Black.copy(alpha = 0.8f)
-                            )
+                    .padding(innerPadding)
+            ) {
+                when (val s = screen) {
+                    is AppViewModel.Screen.SongLibrary ->
+                        SongLibraryScreen(appViewModel.songLibraryViewModel, appViewModel)
+
+                    is AppViewModel.Screen.SongEditor ->
+                        SongEditorScreen(
+                            songId = s.songId.takeIf { it > 0 },
+                            appViewModel = appViewModel,
+                            onBack = appViewModel::navigateBack
                         )
-                    )
-            )
 
-            Scaffold(
-                containerColor = Color.Transparent,
-                bottomBar = {
-                    if (isRootScreen) {
-                        BottomAppBar(appViewModel, screen)
-                    }
-                }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    when (val s = screen) {
-                        is AppViewModel.Screen.SongLibrary ->
-                            SongLibraryScreen(appViewModel.songLibraryViewModel, appViewModel)
+                    is AppViewModel.Screen.StructureEditor ->
+                        StructureEditorScreen(
+                            songId = s.songId,
+                            context = appViewModel.context,
+                            metronomeEngine = appViewModel.metronomeEngine,
+                            onBack = appViewModel::navigateBack
+                        )
 
-                        is AppViewModel.Screen.SongEditor ->
-                            SongEditorScreen(
-                                songId = s.songId.takeIf { it > 0 },
-                                appViewModel = appViewModel,
-                                onBack = appViewModel::navigateBack
-                            )
+                    is AppViewModel.Screen.Setlists,
+                    is AppViewModel.Screen.SetlistEditor ->
+                        SetlistsScreen(
+                            viewModel = appViewModel.setlistViewModel, 
+                            appViewModel = appViewModel,
+                            fileHandler = appViewModel.fileHandler
+                        )
 
-                        is AppViewModel.Screen.StructureEditor ->
-                            StructureEditorScreen(
-                                songId = s.songId,
-                                context = appViewModel.context,
-                                metronomeEngine = appViewModel.metronomeEngine,
-                                onBack = appViewModel::navigateBack
-                            )
-
-                        is AppViewModel.Screen.Setlists,
-                        is AppViewModel.Screen.SetlistEditor ->
-                            SetlistsScreen(
-                                viewModel = appViewModel.setlistViewModel, 
-                                appViewModel = appViewModel,
-                                fileHandler = appViewModel.fileHandler
-                            )
-
-                        is AppViewModel.Screen.Metronome ->
-                            MetronomeScreen(appViewModel.metronomeViewModel)
-                    }
+                    is AppViewModel.Screen.Metronome ->
+                        MetronomeScreen(appViewModel.metronomeViewModel)
+                    
+                    else -> {} 
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SplashScreen(onFinished: () -> Unit) {
+    LaunchedEffect(Unit) {
+        delay(2500) 
+        onFinished()
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // ТВОЙ ФОН: bg_splash. Теперь он помещается целиком и прижат к низу.
+        Image(
+            painter = painterResource(Res.drawable.bg_splash), 
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.BottomCenter
+        )
+        
+        Column(
+            modifier = Modifier.fillMaxSize().padding(bottom = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            Text(
+                "SetListGOAT",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Black,
+                color = Color.White.copy(alpha = 0.8f),
+                letterSpacing = 4.sp
+            )
+            Spacer(Modifier.height(16.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.dp
+            )
         }
     }
 }
@@ -148,7 +203,6 @@ private fun BottomAppBar(
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom)),
             contentAlignment = Alignment.Center
         ) {
-            // Увеличили максимальную ширину с 600 до 800, чтобы раздвинуть кнопки
             Row(
                 modifier = Modifier
                     .widthIn(max = 800.dp)
@@ -166,7 +220,7 @@ private fun BottomAppBar(
 
                     Box(
                         modifier = Modifier
-                            .width(120.dp) // Немного увеличили ширину самой кнопки для удобства (было 100)
+                            .width(120.dp)
                             .fillMaxHeight()
                             .clip(MaterialTheme.shapes.medium)
                             .clickable(

@@ -10,16 +10,22 @@ import java.util.Optional;
 
 public class SongRepository {
 
-    private static final RowMapper<Song> ROW_MAPPER = rs -> new Song(
-            rs.getLong("id"),
-            rs.getString("title"),
-            rs.getString("artist"),
-            (Integer) rs.getObject("bpm"),
-            rs.getString("key"),
-            rs.getString("notes"),
-            Instant.ofEpochMilli(rs.getLong("created_at")),
-            Instant.ofEpochMilli(rs.getLong("updated_at"))
-    );
+    private static final RowMapper<Song> ROW_MAPPER = rs -> {
+        long id = rs.getLong("id");
+        String title = rs.getString("title");
+        String artist = rs.getString("artist");
+        
+        // Безопасное получение Integer из SQLite
+        int bpmVal = rs.getInt("bpm");
+        Integer bpm = rs.wasNull() ? null : bpmVal;
+        
+        String key = rs.getString("key");
+        String notes = rs.getString("notes");
+        Instant createdAt = Instant.ofEpochMilli(rs.getLong("created_at"));
+        Instant updatedAt = Instant.ofEpochMilli(rs.getLong("updated_at"));
+        
+        return new Song(id, title, artist, bpm, key, notes, createdAt, updatedAt);
+    };
 
     private final JdbcHelper jdbc;
 

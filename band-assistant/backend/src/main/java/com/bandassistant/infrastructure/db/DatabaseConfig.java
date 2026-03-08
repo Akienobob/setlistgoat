@@ -60,6 +60,7 @@ public class DatabaseConfig {
         createSongVariantsTable(jdbc);
         createSetlistsTable(jdbc);
         createSetlistItemsTable(jdbc);
+        createSettingsTable(jdbc);
     }
 
     private void enableForeignKeys(JdbcHelper jdbc) {
@@ -67,7 +68,6 @@ public class DatabaseConfig {
     }
 
     private void createSongsTable(JdbcHelper jdbc) {
-        // Убираем ограничение CHECK (bpm BETWEEN 20 AND 300) для поддержки метронома
         jdbc.execute("""
             CREATE TABLE IF NOT EXISTS songs (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -138,6 +138,15 @@ public class DatabaseConfig {
                 order_index         INTEGER NOT NULL,
                 performance_notes   TEXT,
                 transition_seconds  INTEGER
+            )
+            """);
+    }
+
+    private void createSettingsTable(JdbcHelper jdbc) {
+        jdbc.execute("""
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT
             )
             """);
     }

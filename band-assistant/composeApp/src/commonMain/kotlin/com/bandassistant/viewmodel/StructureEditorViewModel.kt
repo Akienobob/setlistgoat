@@ -89,6 +89,27 @@ class StructureEditorViewModel(
         }
     }
 
+    fun moveSection(fromIndex: Int, toIndex: Int) {
+        val currentState = _state.value as? State.Success ?: return
+        val currentSections = currentState.sections.toMutableList()
+        if (fromIndex !in currentSections.indices || toIndex !in currentSections.indices) return
+        
+        val item = currentSections.removeAt(fromIndex)
+        currentSections.add(toIndex, item)
+        
+        _state.update { (it as State.Success).copy(sections = currentSections) }
+    }
+
+    fun commitReorder() {
+        val currentState = _state.value as? State.Success ?: return
+        val orderedIds = currentState.sections.map { it.id() }
+        scope.launch {
+            runCatching { structureService.reorderSections(songId, orderedIds) }
+                .onSuccess { load() }
+                .onFailure { setError(it) }
+        }
+    }
+
     fun moveUp(sectionId: Long) {
         val sections = (_state.value as? State.Success)?.sections ?: return
         val idx = sections.indexOfFirst { it.id() == sectionId }

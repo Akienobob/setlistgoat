@@ -1,5 +1,7 @@
 package com.bandassistant.util
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,8 +11,11 @@ import java.io.File
 class AndroidFileHandler(private val context: Context) : PlatformFileHandler {
 
     override fun saveFile(fileName: String, content: String, mimeType: String) {
-        // На Android для сохранения бэкапа лучше использовать системный диалог создания документа
-        // Но для простоты "Поделиться" мы можем создать временный файл
+        // For Android, "Saving" usually means sharing to a File Manager or Downloads
+        shareFile(fileName, content, mimeType)
+    }
+
+    override fun shareFile(fileName: String, content: String, mimeType: String) {
         val file = File(context.cacheDir, fileName)
         file.writeText(content)
         
@@ -26,7 +31,7 @@ class AndroidFileHandler(private val context: Context) : PlatformFileHandler {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         
-        val chooser = Intent.createChooser(intent, "Save/Send Backup")
+        val chooser = Intent.createChooser(intent, "Share Report")
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
     }
@@ -43,13 +48,18 @@ class AndroidFileHandler(private val context: Context) : PlatformFileHandler {
     }
 
     override fun printText(title: String, content: String) {
-        // Упрощенная печать через Share (Android Print Service подхватит)
-        shareText("Print: $title", content)
+        // Use HTML sharing for print on Android, or a dedicated print service
+        // For simplicity in MVP, we share the HTML file which Android can print
+        shareFile("$title.html", content, "text/html")
     }
 
     override fun pickFile(onContentReceived: (String?) -> Unit) {
-        // Импорт требует регистрации ActivityResultLauncher, 
-        // поэтому полноценная реализация будет в MainActivity или через фрагмент.
-        // Пока оставим заглушку для MVP.
+        // Implement via ActivityResultLauncher in MainActivity
+    }
+
+    override fun copyToClipboard(text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = ClipData.newPlainText("Band Assistant", text)
+        clipboard.setPrimaryClip(clip)
     }
 }
