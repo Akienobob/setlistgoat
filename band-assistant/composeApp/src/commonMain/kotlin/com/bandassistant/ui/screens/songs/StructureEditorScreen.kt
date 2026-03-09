@@ -1,5 +1,6 @@
 package com.bandassistant.ui.screens.songs
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,7 +32,9 @@ import androidx.compose.ui.zIndex
 import com.bandassistant.domain.SongSection
 import com.bandassistant.infrastructure.di.ApplicationContext
 import com.bandassistant.metronome.MetronomeEngine
+import com.bandassistant.ui.components.ChordLyricsView
 import com.bandassistant.viewmodel.StructureEditorViewModel
+import com.bandassistant.util.ChordProcessor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +55,7 @@ fun StructureEditorScreen(
     val state by viewModel.state.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     
+    var isEditMode by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
     var draggingItemIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableStateOf(0f) }
@@ -74,8 +78,15 @@ fun StructureEditorScreen(
         topBar = {
             TopAppBar(
                 title = { 
-                    val title = (state as? StructureEditorViewModel.State.Success)?.songTitle ?: "Structure"
-                    Text(title, color = MaterialTheme.colorScheme.onSurface) 
+                    val s = state as? StructureEditorViewModel.State.Success
+                    Column {
+                        Text(s?.songTitle ?: "Structure", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp)
+                        if (s != null) {
+                            val currentKey = if (s.transposition == 0) s.key else ChordProcessor.transpose(s.key, s.transposition)
+                            Text("Key: $currentKey ${if (s.transposition != 0) "(${if (s.transposition > 0) "+" else ""}${s.transposition})" else ""}", 
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -83,6 +94,38 @@ fun StructureEditorScreen(
                     }
                 },
                 actions = {
+                    if (state is StructureEditorViewModel.State.Success) {
+                        val s = state as StructureEditorViewModel.State.Success
+                        
+                        // Кнопки транспонирования
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { viewModel.transpose(-1) }) {
+                                Icon(Icons.Default.Remove, "Transpose Down", tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            IconButton(onClick = { viewModel.transpose(1) }) {
+                                Icon(Icons.Default.Add, "Transpose Up", tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+
+                        if (s.transposition != 0) {
+                            Button(
+                                onClick = { viewModel.saveTransposition() },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            ) {
+                                Text("SAVE KEY", fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        IconButton(onClick = { isEditMode = !isEditMode }) {
+                            Icon(
+                                if (isEditMode) Icons.Default.Visibility else Icons.Default.Edit,
+                                if (isEditMode) "View" else "Edit",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
                     IconButton(onClick = { viewModel.togglePlay() }) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
@@ -93,10 +136,6 @@ fun StructureEditorScreen(
                     
                     TextButton(onClick = viewModel::addSection) {
                         Text("ADD SECTION", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    }
-
-                    TextButton(onClick = onBack) {
-                        Text("DONE", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -170,67 +209,33 @@ fun StructureEditorScreen(
                             if (s.sections.isEmpty()) {
                                 Text("No sections. Tap ADD SECTION to start.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center))
                             } else {
+                                val verseNumbers = mutableMapOf<Long, Int>()
+                                var verseCounter = 1
+                                s.sections.forEach { section ->
+                                    if (section.type() is SongSection.SectionType.Verse) {
+                                        verseNumbers[section.id()] = verseCounter++
+                                    }
+                                }
+
                                 LazyColumn(
                                     state = lazyListState,
                                     contentPadding = PaddingValues(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.pointerInput(Unit) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { offset ->
-                                                dragOffset = 0f
-                                                lazyListState.layoutInfo.visibleItemsInfo
-                                                    .firstOrNull { item -> offset.y.toInt() in item.offset..(item.offset + item.size) }
-                                                    ?.let { item -> draggingItemIndex = item.index }
-                                            },
-                                            onDrag = { change, dragAmount ->
-                                                change.consume()
-                                                dragOffset += dragAmount.y
-                                                
-                                                val currentDraggingIndex = draggingItemIndex ?: return@detectDragGesturesAfterLongPress
-                                                val draggingItemInfo = lazyListState.layoutInfo.visibleItemsInfo
-                                                    .find { it.index == currentDraggingIndex } ?: return@detectDragGesturesAfterLongPress
-                                                
-                                                val targetItem = lazyListState.layoutInfo.visibleItemsInfo
-                                                    .find { item -> 
-                                                        item.index != currentDraggingIndex && 
-                                                        (draggingItemInfo.offset + dragOffset).toInt() in item.offset..(item.offset + item.size)
-                                                    }
-                                                
-                                                if (targetItem != null) {
-                                                    viewModel.moveSection(currentDraggingIndex, targetItem.index)
-                                                    draggingItemIndex = targetItem.index
-                                                    dragOffset = 0f
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                draggingItemIndex = null
-                                                dragOffset = 0f
-                                                viewModel.commitReorder()
-                                            },
-                                            onDragCancel = {
-                                                draggingItemIndex = null
-                                                dragOffset = 0f
-                                            }
-                                        )
-                                    }
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     itemsIndexed(s.sections, key = { _, sec -> sec.id() }) { index, section ->
-                                        val isDragging = index == draggingItemIndex
-                                        
-                                        Box(Modifier.animateItem().zIndex(if (isDragging) 1f else 0f)) {
-                                            SectionCard(
-                                                section = section,
-                                                isDragging = isDragging,
-                                                dragOffset = if (isDragging) dragOffset else 0f,
-                                                isFirst = index == 0,
-                                                isLast = index == s.sections.size - 1,
-                                                onEdit = { editingSection = section },
-                                                onDuplicate = { viewModel.duplicateSection(section.id()) },
-                                                onMoveUp = { viewModel.moveUp(section.id()) },
-                                                onMoveDown = { viewModel.moveDown(section.id()) },
-                                                onDelete = { viewModel.deleteSection(section.id()) }
-                                            )
-                                        }
+                                        SectionCard(
+                                            section = section,
+                                            verseNumber = verseNumbers[section.id()],
+                                            isEditMode = isEditMode,
+                                            transposition = s.transposition,
+                                            isFirst = index == 0,
+                                            isLast = index == s.sections.size - 1,
+                                            onEdit = { editingSection = section },
+                                            onDuplicate = { viewModel.duplicateSection(section.id()) },
+                                            onMoveUp = { viewModel.moveUp(section.id()) },
+                                            onMoveDown = { viewModel.moveDown(section.id()) },
+                                            onDelete = { viewModel.deleteSection(section.id()) }
+                                        )
                                     }
                                 }
                             }
@@ -248,8 +253,9 @@ fun StructureEditorScreen(
 @Composable
 private fun SectionCard(
     section: SongSection,
-    isDragging: Boolean = false,
-    dragOffset: Float = 0f,
+    verseNumber: Int?,
+    isEditMode: Boolean,
+    transposition: Int,
     isFirst: Boolean,
     isLast: Boolean,
     onEdit: () -> Unit,
@@ -259,115 +265,86 @@ private fun SectionCard(
     onDelete: () -> Unit
 ) {
     val isIncomplete = section.measureCount() == null || section.tsNumerator() == null || section.tsDenominator() == null
-    val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation, shape = MaterialTheme.shapes.medium)
-            .graphicsLayer { translationY = dragOffset }
             .clickable(onClick = onEdit),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDragging) 
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f) 
-                else MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                tooltip = { PlainTooltip { Text("Long press to drag and reorder") } },
-                state = rememberTooltipState()
-            ) {
-                Icon(
-                    Icons.Default.Reorder, 
-                    contentDescription = "Drag to reorder",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(end = 12.dp).size(24.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = if (isIncomplete) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            section.type().displayName().uppercase(),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Black,
-                            color = if (isIncomplete) Color.White else MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    if (section.label().isNotBlank() && section.label() != section.type().displayName()) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(section.label(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                    }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = if (isIncomplete) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    val typeDisplayName = section.type().displayName().uppercase()
+                    val textToShow = if (verseNumber != null) "$verseNumber. $typeDisplayName" else typeDisplayName
+                    Text(
+                        text = textToShow,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Black,
+                        color = if (isIncomplete) Color.White else MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (section.label().isNotBlank() && section.label() != section.type().displayName()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(section.label(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 }
                 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.weight(1f))
                 
-                if (isIncomplete) {
-                    Text("Incomplete musical data", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f))
+                IconButton(onClick = onDuplicate, modifier = Modifier.size(24.dp)) {
+                    Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                }
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
+                    Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                }
+            }
+            
+            Spacer(Modifier.height(12.dp))
+            
+            // Содержимое: либо текст, либо аккорды
+            val lyrics = section.lyrics() ?: ""
+            if (lyrics.isNotBlank()) {
+                val displayText = if (transposition != 0) ChordProcessor.transpose(lyrics, transposition) else lyrics
+                
+                if (isEditMode) {
+                    Text(displayText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "${section.measureCount()} bars  •  ${section.tsNumerator()}/${section.tsDenominator()}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
-                    }
+                    ChordLyricsView(text = displayText)
                 }
+            } else {
+                Text("No lyrics/chords", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Duplicate this section") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = onDuplicate) {
-                        Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                    }
+            Spacer(Modifier.height(12.dp))
+            
+            // Нижняя панель с инфо
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isIncomplete) {
+                    Text("Timing needed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                } else {
+                    Text(
+                        text = "${section.measureCount()} bars  •  ${section.tsNumerator()}/${section.tsDenominator()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
                 }
                 
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Move Up") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = onMoveUp, enabled = !isFirst) {
-                        Icon(Icons.Default.ArrowUpward, "Up", modifier = Modifier.size(18.dp), tint = if (isFirst) Color.Gray else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                    }
+                Spacer(Modifier.weight(1f))
+                
+                IconButton(onClick = onMoveUp, enabled = !isFirst, modifier = Modifier.size(24.dp)) {
+                    Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(16.dp))
                 }
-
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Move Down") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = onMoveDown, enabled = !isLast) {
-                        Icon(Icons.Default.ArrowDownward, "Down", modifier = Modifier.size(18.dp), tint = if (isLast) Color.Gray else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                    }
-                }
-
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Delete section") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
-                    }
+                IconButton(onClick = onMoveDown, enabled = !isLast, modifier = Modifier.size(24.dp)) {
+                    Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -476,9 +453,10 @@ private fun SectionEditDialog(
                     OutlinedTextField(
                         value = lyrics,
                         onValueChange = { lyrics = it },
-                        label = { Text("Lyrics Cue") },
+                        label = { Text("Lyrics & Chords (use [Am])") },
+                        placeholder = { Text("Example: [Am]Hello [F]world") },
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 2
+                        minLines = 5
                     )
                 }
                 

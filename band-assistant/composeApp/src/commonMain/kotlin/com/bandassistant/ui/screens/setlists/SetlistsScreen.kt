@@ -62,6 +62,7 @@ fun SetlistsScreen(
             appViewModel = appViewModel,
             onBack = { viewModel.closeDetail() },
             onAddSong = viewModel::addSongToCurrentSetlist,
+            onCreateAndAddSong = viewModel::createAndAddSong,
             onAddLabel = viewModel::addLabelToSetlist,
             onRemoveItem = viewModel::removeItemFromSetlist,
             onUpdateNotes = viewModel::updateSetlistNotes,
@@ -295,6 +296,7 @@ private fun SetlistDetailScreen(
     appViewModel: AppViewModel,
     onBack: () -> Unit,
     onAddSong: (Long) -> Unit,
+    onCreateAndAddSong: (String) -> Unit,
     onAddLabel: (String) -> Unit,
     onRemoveItem: (Long) -> Unit,
     onUpdateNotes: (String) -> Unit,
@@ -329,6 +331,7 @@ private fun SetlistDetailScreen(
             availableSongs = state.availableSongs,
             alreadyAdded   = state.items.filter { it.itemType() == SetlistItem.ItemType.SONG }.map { it.songId() }.toSet(),
             onAdd          = { onAddSong(it.id()); showAddDialog = false },
+            onCreateNew    = { onCreateAndAddSong(it); showAddDialog = false },
             onDismiss      = { showAddDialog = false }
         )
     }
@@ -745,28 +748,64 @@ private fun AddSongDialog(
     availableSongs: List<Song>,
     alreadyAdded: Set<Long>,
     onAdd: (Song) -> Unit,
+    onCreateNew: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val notAdded = availableSongs.filter { it.id() !in alreadyAdded }
+    var searchQuery by remember { mutableStateOf("") }
+    
+    val filtered = availableSongs.filter { 
+        it.id() !in alreadyAdded && 
+        (it.title().contains(searchQuery, ignoreCase = true) || 
+         it.artist()?.contains(searchQuery, ignoreCase = true) == true)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Song to Setlist") },
         text = {
-            if (notAdded.isEmpty()) {
-                Text("All songs from library are already in this setlist.")
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                    itemsIndexed(notAdded, key = { _, song -> song.id() }) { _, song ->
-                        TextButton(
-                            onClick = { onAdd(song) },
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(12.dp)
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(song.title(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                                song.artist()?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Search or Type New Song Name") },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    trailingIcon = {
+                        if (searchQuery.isNotBlank()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Clear, null)
+                            }
+                        }
+                    },
+                    singleLine = true
+                )
+
+                if (searchQuery.isNotBlank() && filtered.none { it.title().equals(searchQuery, ignoreCase = true) }) {
+                    Button(
+                        onClick = { onCreateNew(searchQuery) },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                    ) {
+                        Icon(Icons.Default.Add, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Create \"$searchQuery\"")
+                    }
+                }
+
+                if (filtered.isEmpty() && searchQuery.isBlank()) {
+                    Text("No more songs available in library.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                        itemsIndexed(filtered, key = { _, song -> song.id() }) { _, song ->
+                            TextButton(
+                                onClick = { onAdd(song) },
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(12.dp)
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(song.title(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                                    song.artist()?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }

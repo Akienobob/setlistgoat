@@ -1,5 +1,8 @@
 package com.bandassistant.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -8,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,6 +32,10 @@ fun SettingsScreen(appViewModel: AppViewModel) {
     var showStructure by remember { mutableStateOf(settingsService.getBoolean("report.showStructure", true)) }
     var showNotes by remember { mutableStateOf(settingsService.getBoolean("report.showNotes", true)) }
     var showDuration by remember { mutableStateOf(settingsService.getBoolean("report.showTotalDuration", true)) }
+    var showChords by remember { mutableStateOf(settingsService.getBoolean("report.showChords", true)) }
+    var showLyrics by remember { mutableStateOf(settingsService.getBoolean("report.showLyrics", true)) }
+
+    var isReportsExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -83,38 +91,81 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                 }
             }
 
-            // Reports Section
+            // Reports Section (Expandable)
             item {
-                SettingsSectionTitle("Report Configuration")
+                val rotation by animateFloatAsState(if (isReportsExpanded) 180f else 0f)
+                
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isReportsExpanded = !isReportsExpanded }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    SettingsSectionTitle("Report Configuration", modifier = Modifier.weight(1f))
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.rotate(rotation)
+                    )
+                }
+
                 SettingsCard {
-                    Column(modifier = Modifier.padding(8.dp)) {
-                        ReportSettingToggle("Show Artist/Author", showAuthor) { 
-                            showAuthor = it
-                            settingsService.saveBoolean("report.showAuthor", it)
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        // Всегда видимая краткая информация или кнопка управления
+                        if (!isReportsExpanded) {
+                            Text(
+                                "Tap to configure PDF/HTML reports",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            )
                         }
-                        ReportSettingToggle("Show BPM (Tempo)", showBpm) { 
-                            showBpm = it
-                            settingsService.saveBoolean("report.showBpm", it)
-                        }
-                        ReportSettingToggle("Show Musical Key", showKey) { 
-                            showKey = it
-                            settingsService.saveBoolean("report.showKey", it)
-                        }
-                        ReportSettingToggle("Show Date", showDate) { 
-                            showDate = it
-                            settingsService.saveBoolean("report.showDate", it)
-                        }
-                        ReportSettingToggle("Show Song Structure", showStructure) { 
-                            showStructure = it
-                            settingsService.saveBoolean("report.showStructure", it)
-                        }
-                        ReportSettingToggle("Show Performance Notes", showNotes) { 
-                            showNotes = it
-                            settingsService.saveBoolean("report.showNotes", it)
-                        }
-                        ReportSettingToggle("Show Total Duration", showDuration) { 
-                            showDuration = it
-                            settingsService.saveBoolean("report.showTotalDuration", it)
+
+                        AnimatedVisibility(visible = isReportsExpanded) {
+                            Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                                ReportSettingToggle("Show Artist/Author", showAuthor) { 
+                                    showAuthor = it
+                                    settingsService.saveBoolean("report.showAuthor", it)
+                                }
+                                ReportSettingToggle("Show BPM (Tempo)", showBpm) { 
+                                    showBpm = it
+                                    settingsService.saveBoolean("report.showBpm", it)
+                                }
+                                ReportSettingToggle("Show Musical Key", showKey) { 
+                                    showKey = it
+                                    settingsService.saveBoolean("report.showKey", it)
+                                }
+                                ReportSettingToggle("Show Date", showDate) { 
+                                    showDate = it
+                                    settingsService.saveBoolean("report.showDate", it)
+                                }
+                                ReportSettingToggle("Show Song Structure", showStructure) { 
+                                    showStructure = it
+                                    settingsService.saveBoolean("report.showStructure", it)
+                                }
+                                ReportSettingToggle("Show Performance Notes", showNotes) { 
+                                    showNotes = it
+                                    settingsService.saveBoolean("report.showNotes", it)
+                                }
+                                ReportSettingToggle("Show Total Duration", showDuration) { 
+                                    showDuration = it
+                                    settingsService.saveBoolean("report.showTotalDuration", it)
+                                }
+                                
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                
+                                ReportSettingToggle("Show Chords [Am]", showChords) { 
+                                    showChords = it
+                                    settingsService.saveBoolean("report.showChords", it)
+                                }
+                                ReportSettingToggle("Show Lyrics / Text", showLyrics) { 
+                                    showLyrics = it
+                                    settingsService.saveBoolean("report.showLyrics", it)
+                                }
+                            }
                         }
                     }
                 }
@@ -169,12 +220,12 @@ fun SettingsScreen(appViewModel: AppViewModel) {
 }
 
 @Composable
-private fun SettingsSectionTitle(title: String) {
+private fun SettingsSectionTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title.uppercase(),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(bottom = 8.dp, top = 8.dp),
+        modifier = modifier.padding(bottom = 8.dp, top = 8.dp),
         letterSpacing = 1.sp
     )
 }

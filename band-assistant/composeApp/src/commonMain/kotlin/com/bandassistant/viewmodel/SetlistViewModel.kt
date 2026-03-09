@@ -164,6 +164,21 @@ class SetlistViewModel(
         }
     }
 
+    /**
+     * Создает новую песню и сразу добавляет её в текущий сетлист.
+     */
+    fun createAndAddSong(title: String) {
+        val current = _detailState.value.setlist ?: return
+        scope.launch {
+            runCatching {
+                val newSong = songService.createSong(title, null, null, null, null)
+                setlistService.addSongToSetlist(current.id(), newSong.id(), null)
+            }
+                .onSuccess { openSetlist(current.id()) }
+                .onFailure { e -> _detailState.update { s -> s.copy(error = e.message) } }
+        }
+    }
+
     fun addLabelToSetlist(title: String) {
         val current = _detailState.value.setlist ?: return
         scope.launch {
@@ -212,7 +227,9 @@ class SetlistViewModel(
             showDate = settingsService.getBoolean("report.showDate", true),
             showStructure = settingsService.getBoolean("report.showStructure", true),
             showNotes = settingsService.getBoolean("report.showNotes", true),
-            showTotalDuration = settingsService.getBoolean("report.showTotalDuration", true)
+            showTotalDuration = settingsService.getBoolean("report.showTotalDuration", true),
+            showChords = settingsService.getBoolean("report.showChords", true),
+            showLyrics = settingsService.getBoolean("report.showLyrics", true)
         )
     }
 

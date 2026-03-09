@@ -170,13 +170,11 @@ private fun SplashScreen(onFinished: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        // Вместо растягивания фоновой картинки на весь экран, 
-        // мы выводим логотип logo_goat аккуратно по центру
         Image(
-            painter = painterResource(Res.drawable.logo_goat), 
+            painter = painterResource(Res.drawable.bg_splash), 
             contentDescription = null,
-            modifier = Modifier.size(240.dp), // Фиксированный размер, чтобы не "растягивалось"
-            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit, // Используем Fit, чтобы избежать обрезки
             alignment = Alignment.Center
         )
         
