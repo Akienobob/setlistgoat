@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -38,12 +39,16 @@ fun SongEditorScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(if (songId == null || songId == 0L) "New Song" else "Edit Song") },
+                title = { Text(if (songId == null || songId == 0L) "New Song" else "Edit Song", color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = { 
-                    TextButton(onClick = onBack) { Text("← Back") } 
-                }
+                    TextButton(onClick = onBack) { 
+                        Text("← Back", color = MaterialTheme.colorScheme.primary) 
+                    } 
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }
     ) { padding ->
@@ -61,7 +66,11 @@ fun SongEditorScreen(
                 label = { Text("Title *") },
                 isError = form.error != null && form.title.isBlank(),
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                )
             )
 
             OutlinedTextField(
@@ -69,7 +78,11 @@ fun SongEditorScreen(
                 onValueChange = { viewModel.onArtistChanged(it) },
                 label = { Text("Artist") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                )
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -80,7 +93,11 @@ fun SongEditorScreen(
                     placeholder = { Text("e.g. 120") },
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                    )
                 )
 
                 KeyDropdown(
@@ -95,7 +112,11 @@ fun SongEditorScreen(
                 onValueChange = { viewModel.onNotesChanged(it) },
                 label = { Text("Notes") },
                 modifier = Modifier.fillMaxWidth(),
-                minLines = 3
+                minLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                )
             )
 
             if (form.error != null) {
@@ -123,8 +144,6 @@ fun SongEditorScreen(
                 ElevatedButton(
                     onClick = {
                         viewModel.save { newId ->
-                            // Заменяем текущий экран на структуру, чтобы при нажатии "Назад"
-                            // из структуры попасть сразу в список
                             appViewModel.replace(AppViewModel.Screen.StructureEditor(newId))
                         }
                     },
@@ -161,7 +180,11 @@ private fun KeyDropdown(selected: String, onSelected: (String) -> Unit, modifier
             readOnly = true,
             label = { Text("Key") },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth()
+            modifier = Modifier.menuAnchor().fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+            )
         )
         ExposedDropdownMenu(
             expanded = expanded,

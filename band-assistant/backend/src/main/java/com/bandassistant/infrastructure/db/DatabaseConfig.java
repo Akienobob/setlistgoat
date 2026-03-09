@@ -61,6 +61,13 @@ public class DatabaseConfig {
         createSetlistsTable(jdbc);
         createSetlistItemsTable(jdbc);
         createSettingsTable(jdbc);
+        
+        // Миграция: добавляем колонку item_type если её нет
+        try {
+            jdbc.execute("ALTER TABLE setlist_items ADD COLUMN item_type TEXT DEFAULT 'SONG'");
+        } catch (Exception e) {
+            // Колонка уже существует
+        }
     }
 
     private void enableForeignKeys(JdbcHelper jdbc) {
@@ -137,7 +144,8 @@ public class DatabaseConfig {
                 variant_id          INTEGER          REFERENCES song_variants(id) ON DELETE SET NULL,
                 order_index         INTEGER NOT NULL,
                 performance_notes   TEXT,
-                transition_seconds  INTEGER
+                transition_seconds  INTEGER,
+                item_type           TEXT DEFAULT 'SONG'
             )
             """);
     }

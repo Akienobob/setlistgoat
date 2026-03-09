@@ -28,7 +28,11 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
         containerColor = Color.Transparent,
         topBar = {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text("Metronome", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.5f))
+                Text(
+                    "Metronome", 
+                    style = MaterialTheme.typography.titleMedium, 
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
             }
         }
     ) { padding ->
@@ -59,13 +63,13 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
                         lineHeight = bpmFontSize,
                         fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Center,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (h > 450.dp) {
                         Text(
                             "BPM",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                             letterSpacing = 2.sp
                         )
                     }
@@ -92,15 +96,18 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
 
                     Spacer(Modifier.height((16 + (16 * progressH)).dp))
 
-                    // Слайдер темпа
                     Slider(
                         value = state.config.bpm.toFloat(),
                         onValueChange = { viewModel.setBpm(it.toInt()) },
                         valueRange = 20f..300f,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                        )
                     )
 
-                    // Кнопки коррекции с подсказками
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val isCompact = h < 500.dp
                         BpmButton("-10", "Reduce tempo by 10", isCompact) { viewModel.setBpm(state.config.bpm - 10) }
@@ -111,7 +118,7 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
 
                     if (h > 420.dp) {
                         Spacer(Modifier.height(24.dp))
-                        SettingsCard(state, viewModel, h < 600.dp)
+                        MetronomeSettingsCard(state, viewModel, h < 600.dp)
                     }
                     Spacer(Modifier.height(16.dp))
                 }
@@ -124,7 +131,6 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Кнопка TAP с подсказкой
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                         tooltip = { PlainTooltip { Text("Tap along to set tempo") } },
@@ -152,7 +158,6 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
 
                     Spacer(Modifier.width((16 + (16 * progressH)).dp))
 
-                    // Кнопка PLAY/STOP с подсказкой
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                         tooltip = { PlainTooltip { Text(if (state.isPlaying) "Stop Metronome" else "Start Metronome") } },
@@ -163,7 +168,8 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
                             modifier = Modifier.size(playButtonSize),
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                containerColor = if (state.isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                contentColor = if (state.isPlaying) Color.White else MaterialTheme.colorScheme.onPrimary
                             ),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
                             contentPadding = PaddingValues(0.dp)
@@ -184,14 +190,18 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsCard(state: MetronomeViewModel.State, viewModel: MetronomeViewModel, isCompact: Boolean) {
+private fun MetronomeSettingsCard(state: MetronomeViewModel.State, viewModel: MetronomeViewModel, isCompact: Boolean) {
     Surface(
-        color = Color.White.copy(alpha = 0.05f),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(if (isCompact) 8.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Beats per bar", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.4f))
+            Text(
+                "Beats per bar", 
+                style = MaterialTheme.typography.labelSmall, 
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)) {
                 listOf(2, 3, 4, 5, 6, 7, 8).forEach { beats ->
                     FilterChip(
@@ -203,7 +213,11 @@ private fun SettingsCard(state: MetronomeViewModel.State, viewModel: MetronomeVi
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Subdivision", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.4f))
+            Text(
+                "Subdivision", 
+                style = MaterialTheme.typography.labelSmall, 
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetronomeService.Subdivision.entries.forEach { sub ->
                     FilterChip(
@@ -230,7 +244,9 @@ private fun BpmButton(label: String, tooltip: String, isCompact: Boolean, onClic
             onClick = onClick,
             contentPadding = PaddingValues(horizontal = if (isCompact) 6.dp else 12.dp),
             modifier = Modifier.height(if (isCompact) 28.dp else 40.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White.copy(alpha = 0.8f))
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+            )
         ) {
             Text(label, fontSize = if (isCompact) 10.sp else 13.sp)
         }
@@ -272,9 +288,9 @@ private fun BeatVisualiser(
                         when {
                             isActive && isAccent -> MaterialTheme.colorScheme.primary
                             isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                            isAccent -> Color.White.copy(alpha = 0.3f)
-                            isMainBeat -> Color.White.copy(alpha = 0.15f)
-                            else -> Color.White.copy(alpha = 0.05f)
+                            isAccent -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                            isMainBeat -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
                         }
                     )
             )

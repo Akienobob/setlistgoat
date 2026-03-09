@@ -1,6 +1,7 @@
 package com.bandassistant.ui.screens.songs
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -74,11 +75,11 @@ fun StructureEditorScreen(
             TopAppBar(
                 title = { 
                     val title = (state as? StructureEditorViewModel.State.Success)?.songTitle ?: "Structure"
-                    Text(title, color = Color.White) 
+                    Text(title, color = MaterialTheme.colorScheme.onSurface) 
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 actions = {
@@ -123,7 +124,7 @@ fun StructureEditorScreen(
                     val durationText = "${minutes}:${seconds.toString().padStart(2, '0')}"
 
                     Surface(
-                        color = Color.Black.copy(alpha = 0.3f), 
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), 
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         shape = MaterialTheme.shapes.medium
                     ) {
@@ -143,13 +144,13 @@ fun StructureEditorScreen(
                                     },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (incompleteCount > 0) {
                                     Text(
                                         "$incompleteCount sections need timing data",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.5f)
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                     )
                                 }
                             }
@@ -167,7 +168,7 @@ fun StructureEditorScreen(
 
                         is StructureEditorViewModel.State.Success -> {
                             if (s.sections.isEmpty()) {
-                                Text("No sections. Tap ADD SECTION to start.", color = Color.White.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center))
+                                Text("No sections. Tap ADD SECTION to start.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center))
                             } else {
                                 LazyColumn(
                                     state = lazyListState,
@@ -270,7 +271,8 @@ private fun SectionCard(
         colors = CardDefaults.cardColors(
             containerColor = if (isDragging) 
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f) 
-                else MaterialTheme.colorScheme.surfaceVariant
+                else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
         Row(
@@ -285,7 +287,7 @@ private fun SectionCard(
                 Icon(
                     Icons.Default.Reorder, 
                     contentDescription = "Drag to reorder",
-                    tint = Color.White.copy(alpha = 0.6f),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     modifier = Modifier.padding(end = 12.dp).size(24.dp)
                 )
             }
@@ -293,7 +295,7 @@ private fun SectionCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        color = if (isIncomplete) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.15f),
+                        color = if (isIncomplete) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                         shape = MaterialTheme.shapes.small
                     ) {
                         Text(
@@ -306,7 +308,7 @@ private fun SectionCard(
                     }
                     if (section.label().isNotBlank() && section.label() != section.type().displayName()) {
                         Spacer(Modifier.width(8.dp))
-                        Text(section.label(), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+                        Text(section.label(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                     }
                 }
                 
@@ -316,12 +318,12 @@ private fun SectionCard(
                     Text("Incomplete musical data", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f))
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(14.dp), tint = Color.White.copy(alpha = 0.5f))
+                        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = "${section.measureCount()} bars  •  ${section.tsNumerator()}/${section.tsDenominator()}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                     }
                 }
@@ -334,7 +336,7 @@ private fun SectionCard(
                     state = rememberTooltipState()
                 ) {
                     IconButton(onClick = onDuplicate) {
-                        Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(18.dp), tint = Color.White.copy(alpha = 0.5f))
+                        Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                     }
                 }
                 
@@ -344,7 +346,7 @@ private fun SectionCard(
                     state = rememberTooltipState()
                 ) {
                     IconButton(onClick = onMoveUp, enabled = !isFirst) {
-                        Icon(Icons.Default.ArrowUpward, "Up", modifier = Modifier.size(18.dp), tint = if (isFirst) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+                        Icon(Icons.Default.ArrowUpward, "Up", modifier = Modifier.size(18.dp), tint = if (isFirst) Color.Gray else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                     }
                 }
 
@@ -354,7 +356,7 @@ private fun SectionCard(
                     state = rememberTooltipState()
                 ) {
                     IconButton(onClick = onMoveDown, enabled = !isLast) {
-                        Icon(Icons.Default.ArrowDownward, "Down", modifier = Modifier.size(18.dp), tint = if (isLast) Color.DarkGray else Color.White.copy(alpha = 0.7f))
+                        Icon(Icons.Default.ArrowDownward, "Down", modifier = Modifier.size(18.dp), tint = if (isLast) Color.Gray else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                     }
                 }
 

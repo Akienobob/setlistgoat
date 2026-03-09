@@ -22,15 +22,21 @@ public class SetlistRepository {
             Instant.ofEpochMilli(rs.getLong("updated_at"))
     );
 
-    private static final RowMapper<SetlistItem> ITEM_MAPPER = rs -> new SetlistItem(
+    private static final RowMapper<SetlistItem> ITEM_MAPPER = rs -> {
+        String typeStr = rs.getString("item_type");
+        SetlistItem.ItemType type = (typeStr != null) ? SetlistItem.ItemType.valueOf(typeStr) : SetlistItem.ItemType.SONG;
+        
+        return new SetlistItem(
             rs.getLong("id"),
             rs.getLong("setlist_id"),
             rs.getLong("song_id"),
             rs.getObject("variant_id") != null ? rs.getLong("variant_id") : null,
             rs.getInt("order_index"),
             rs.getString("performance_notes"),
-            (Integer) rs.getObject("transition_seconds")
-    );
+            (Integer) rs.getObject("transition_seconds"),
+            type
+        );
+    };
 
     private final JdbcHelper jdbc;
 
@@ -87,19 +93,25 @@ public class SetlistRepository {
     }
 
     public SetlistItem saveItem(SetlistItem item) {
-        long id = jdbc.insert(
-            "INSERT INTO setlist_items (setlist_id, song_id, variant_id, order_index, performance_notes, transition_seconds) VALUES (?, ?, ?, ?, ?, ?)",
+        long id = jdbc.insert("""
+            INSERT INTO setlist_items (setlist_id, song_id, variant_id, order_index, performance_notes, transition_seconds, item_type) 
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
             item.setlistId(), item.songId(), item.variantId(),
-            item.orderIndex(), item.performanceNotes(), item.transitionSeconds()
+            item.orderIndex(), item.performanceNotes(), item.transitionSeconds(),
+            item.itemType().name()
         );
         return findItemById(id).orElseThrow();
     }
 
     public SetlistItem updateItem(SetlistItem item) {
-        jdbc.update(
-            "UPDATE setlist_items SET variant_id = ?, order_index = ?, performance_notes = ?, transition_seconds = ? WHERE id = ?",
+        jdbc.update("""
+            UPDATE setlist_items 
+            SET variant_id = ?, order_index = ?, performance_notes = ?, transition_seconds = ?, item_type = ? 
+            WHERE id = ?
+            """,
             item.variantId(), item.orderIndex(), item.performanceNotes(),
-            item.transitionSeconds(), item.id()
+            item.transitionSeconds(), item.itemType().name(), item.id()
         );
         return findItemById(item.id()).orElseThrow();
     }

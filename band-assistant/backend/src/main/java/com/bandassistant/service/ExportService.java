@@ -2,6 +2,7 @@ package com.bandassistant.service;
 
 import com.bandassistant.domain.Song;
 import com.bandassistant.domain.SongSection;
+import com.bandassistant.domain.SongVariant;
 import com.bandassistant.domain.Setlist;
 import com.bandassistant.domain.SetlistItem;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
@@ -13,18 +14,23 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 public class ExportService {
 
     private final SongService songService;
     private final SetlistService setlistService;
     private final StructureService structureService;
+    private final VariantService variantService;
     private final ObjectMapper objectMapper;
 
-    public ExportService(SongService songService, SetlistService setlistService, StructureService structureService) {
+    public ExportService(SongService songService, SetlistService setlistService, 
+                         StructureService structureService, VariantService variantService) {
         this.songService = songService;
         this.setlistService = setlistService;
         this.structureService = structureService;
+        this.variantService = variantService;
         
         this.objectMapper = new ObjectMapper();
         this.objectMapper.registerModule(new JavaTimeModule());
@@ -39,78 +45,159 @@ public class ExportService {
 
     public static record SongExport(
             Song song,
-            List<SongSection> sections
+            List<SongSection> sections,
+            List<SongVariant> variants
     ) {}
 
     public static record SetlistExport(
             Setlist setlist,
-            List<SetlistItem> items
+            List<SetlistItem> items,
+            List<SongExport> includedSongs 
     ) {}
 
     public String exportAllToJson() throws IOException {
         List<Song> allSongs = songService.getAllSongs();
         List<SongExport> songExports = new ArrayList<>();
         for (Song song : allSongs) {
-            var sections = structureService.getSectionsForSong(song.id());
-            songExports.add(new SongExport(song, sections));
+            songExports.add(createSongExport(song.id()));
         }
 
         List<Setlist> allSetlists = setlistService.getAllSetlists();
         List<SetlistExport> setlistExports = new ArrayList<>();
         for (Setlist setlist : allSetlists) {
-            var items = setlistService.getItems(setlist.id());
-            setlistExports.add(new SetlistExport(setlist, items));
+            setlistExports.add(createSetlistExport(setlist.id()));
         }
 
         FullExport fullExport = new FullExport(songExports, setlistExports);
         return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(fullExport);
     }
 
-    public String exportSongToJson(long songId) throws IOException {
-        Song song = songService.getSongById(songId);
-        var sections = structureService.getSectionsForSong(songId);
-        return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(new SongExport(song, sections));
+    public String exportSetlistToJson(long setlistId) throws IOException {
+        SetlistExport export = createSetlistExport(setlistId);
+        return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(export);
     }
 
-    public String exportSetlistToJson(long setlistId) throws IOException {
+    private SongExport createSongExport(long songId) {
+        var song = songService.getSongById(songId);
+        var sections = structureService.getSectionsForSong(songId);
+        var variants = variantService.getVariantsForSong(songId);
+        return new SongExport(song, sections, variants);
+    }
+
+    private SetlistExport createSetlistExport(long setlistId) {
         Setlist setlist = setlistService.getSetlistById(setlistId);
         var items = setlistService.getItems(setlistId);
-        return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(new SetlistExport(setlist, items));
-    }
-    
-    public void importFromJson(String json) throws IOException {
-        FullExport data = objectMapper.readValue(json, FullExport.class);
         
-        // Мапа для сопоставления старых ID песен с новыми (если ID в базе будут другими при вставке)
-        // Но для простоты MVP пока просто вставляем как новые сущности
-        for (SongExport se : data.songs()) {
-            Song savedSong = songService.createSong(
-                se.song().title(), 
-                se.song().artist(), 
-                se.song().bpm(), 
-                se.song().key(), 
-                se.song().notes()
-            );
-            for (SongSection section : se.sections()) {
-                structureService.addSection(
-                    savedSong.id(),
-                    section.type(),
-                    section.label(),
-                    section.measureCount(),
-                    section.tsNumerator(),
-                    section.tsDenominator()
-                );
+        List<SongExport> includedSongs = new ArrayList<>();
+        for (var item : items) {
+            if (item.itemType() == SetlistItem.ItemType.SONG) {
+                includedSongs.add(createSongExport(item.songId()));
             }
         }
         
-        // Импорт сетлистов (упрощенно)
+        return new SetlistExport(setlist, items, includedSongs);
+    }
+
+    public void importFromJson(String json) throws IOException {
+        try {
+            FullExport data = objectMapper.readValue(json, FullExport.class);
+            importFullData(data);
+        } catch (Exception e) {
+            SetlistExport setlistData = objectMapper.readValue(json, SetlistExport.class);
+            importSingleSetlist(setlistData);
+        }
+    }
+
+    private void importFullData(FullExport data) {
+        Map<Long, Long> songIdMap = new HashMap<>();
+        Map<Long, Long> variantIdMap = new HashMap<>();
+        
+        for (SongExport se : data.songs()) {
+            ImportResult res = importSong(se);
+            songIdMap.put(se.song().id(), res.newSongId);
+            variantIdMap.putAll(res.variantIdMap);
+        }
+        
         for (SetlistExport sle : data.setlists()) {
-            Setlist savedSetlist = setlistService.createSetlist(
-                Setlist.create(sle.setlist().name(), sle.setlist().eventDate(), sle.setlist().venue())
+            importSetlistWithMapping(sle, songIdMap, variantIdMap);
+        }
+    }
+
+    private void importSingleSetlist(SetlistExport data) {
+        Map<Long, Long> songIdMap = new HashMap<>();
+        Map<Long, Long> variantIdMap = new HashMap<>();
+        
+        if (data.includedSongs() != null) {
+            for (SongExport se : data.includedSongs()) {
+                ImportResult res = importSong(se);
+                songIdMap.put(se.song().id(), res.newSongId);
+                variantIdMap.putAll(res.variantIdMap);
+            }
+        }
+        
+        importSetlistWithMapping(data, songIdMap, variantIdMap);
+    }
+
+    private static record ImportResult(long newSongId, Map<Long, Long> variantIdMap) {}
+
+    private ImportResult importSong(SongExport se) {
+        long songId;
+        var existing = songService.searchSongs(se.song().title());
+        Song songToUse = null;
+        for (var s : existing) {
+            if (s.title().equalsIgnoreCase(se.song().title()) && 
+                ((s.artist() == null && se.song().artist() == null) || 
+                 (s.artist() != null && s.artist().equalsIgnoreCase(se.song().artist())))) {
+                songToUse = s;
+                break;
+            }
+        }
+
+        if (songToUse == null) {
+            songToUse = songService.createSong(
+                se.song().title(), se.song().artist(), se.song().bpm(), se.song().key(), se.song().notes()
             );
-            for (SetlistItem item : sle.items()) {
-                // Тут сложнее, так как нужно найти новый ID песни по какому-то признаку (например, названию)
-                // Или пока оставить импорт сетлистов как "TODO: сопоставление ID"
+            for (SongSection section : se.sections()) {
+                structureService.addSection(
+                    songToUse.id(), section.type(), section.label(), 
+                    section.measureCount(), section.tsNumerator(), section.tsDenominator()
+                );
+            }
+        }
+        songId = songToUse.id();
+
+        Map<Long, Long> vMap = new HashMap<>();
+        // Импортируем варианты, если их нет
+        if (se.variants() != null) {
+            var currentVariants = variantService.getVariantsForSong(songId);
+            for (var v : se.variants()) {
+                var existingV = currentVariants.stream().filter(cv -> cv.name().equalsIgnoreCase(v.name())).findFirst();
+                if (existingV.isPresent()) {
+                    vMap.put(v.id(), existingV.get().id());
+                } else {
+                    var newV = variantService.createVariant(songId, v.name());
+                    variantService.updateVariant(newV.withBpmOverride(v.bpmOverride()).withKeyOverride(v.keyOverride()).withNotes(v.notes()));
+                    vMap.put(v.id(), newV.id());
+                }
+            }
+        }
+
+        return new ImportResult(songId, vMap);
+    }
+
+    private void importSetlistWithMapping(SetlistExport sle, Map<Long, Long> songIdMap, Map<Long, Long> variantIdMap) {
+        Setlist savedSetlist = setlistService.createSetlist(
+            Setlist.create(sle.setlist().name(), sle.setlist().eventDate(), sle.setlist().venue())
+        );
+        for (SetlistItem item : sle.items()) {
+            if (item.itemType() == SetlistItem.ItemType.SONG) {
+                Long newSongId = songIdMap.get(item.songId());
+                if (newSongId != null) {
+                    Long newVariantId = item.variantId() != null ? variantIdMap.get(item.variantId()) : null;
+                    setlistService.addSongToSetlist(savedSetlist.id(), newSongId, newVariantId);
+                }
+            } else if (item.itemType() == SetlistItem.ItemType.HEADER) {
+                setlistService.addLabelToSetlist(savedSetlist.id(), item.performanceNotes());
             }
         }
     }

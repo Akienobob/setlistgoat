@@ -1,21 +1,21 @@
 package com.bandassistant.ui.screens.setlists
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -27,6 +27,7 @@ import androidx.compose.ui.zIndex
 import com.bandassistant.domain.Setlist
 import com.bandassistant.domain.SetlistItem
 import com.bandassistant.domain.Song
+import com.bandassistant.ui.utils.PlatformBackHandler
 import com.bandassistant.util.PlatformFileHandler
 import com.bandassistant.viewmodel.AppViewModel
 import com.bandassistant.viewmodel.SetlistViewModel
@@ -43,15 +44,28 @@ fun SetlistsScreen(
     val listState   by viewModel.listState.collectAsState()
     val detailState by viewModel.detailState.collectAsState()
 
-    val isDetailOpen = detailState.setlist != null || detailState.isLoading
+    val isDetailOpen = detailState.setlist != null
+
+    // Обновляем список при каждом заходе на экран
+    LaunchedEffect(Unit) {
+        viewModel.loadSetlists()
+    }
+
+    // Системный Back Handler
+    PlatformBackHandler(enabled = isDetailOpen) {
+        viewModel.closeDetail()
+    }
 
     if (isDetailOpen) {
         SetlistDetailScreen(
             state = detailState,
+            appViewModel = appViewModel,
             onBack = { viewModel.closeDetail() },
             onAddSong = viewModel::addSongToCurrentSetlist,
+            onAddLabel = viewModel::addLabelToSetlist,
             onRemoveItem = viewModel::removeItemFromSetlist,
             onUpdateNotes = viewModel::updateSetlistNotes,
+            onUpdateItemNotes = viewModel::updateItemNotes,
             onDeleteSetlist = {
                 viewModel.deleteSetlist(detailState.setlist?.id() ?: 0)
                 viewModel.closeDetail()
@@ -71,17 +85,13 @@ fun SetlistsScreen(
             onOpen = { viewModel.openSetlist(it) },
             onCreate = viewModel::createSetlist,
             onDelete = viewModel::deleteSetlist,
-            onBackup = { viewModel.backupAll(fileHandler) },
-            onImport = { viewModel.importData(fileHandler) },
-            onShareSetlist = { id -> viewModel.shareSetlistReportById(id, fileHandler) },
-            onPrintSetlist = { id -> viewModel.printSetlistReportById(id, fileHandler) },
-            onCopySetlist  = { id -> viewModel.copySetlistReportToClipboardById(id, fileHandler) },
-            onSaveSetlist  = { id -> viewModel.saveSetlistReportById(id, fileHandler) },
-            onExportSetlist = { id -> viewModel.exportSetlistJsonById(id, fileHandler) }
+            onCopyReport = { id -> viewModel.copySetlistReportToClipboardById(id, fileHandler) },
+            onShareReport = { id -> viewModel.shareSetlistReportById(id, fileHandler) },
+            onPrintReport = { id -> viewModel.printSetlistReportById(id, fileHandler) },
+            onSaveReport = { id -> viewModel.saveSetlistReportById(id, fileHandler) },
+            onExportJson = { id -> viewModel.exportSetlistJsonById(id, fileHandler) }
         )
     }
-
-    DisposableEffect(Unit) { onDispose { viewModel.dispose() } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,13 +101,11 @@ private fun SetlistListScreen(
     onOpen: (Long) -> Unit,
     onCreate: (String) -> Unit,
     onDelete: (Long) -> Unit,
-    onBackup: () -> Unit,
-    onImport: () -> Unit,
-    onShareSetlist: (Long) -> Unit,
-    onPrintSetlist: (Long) -> Unit,
-    onCopySetlist: (Long) -> Unit,
-    onSaveSetlist: (Long) -> Unit,
-    onExportSetlist: (Long) -> Unit
+    onCopyReport: (Long) -> Unit,
+    onShareReport: (Long) -> Unit,
+    onPrintReport: (Long) -> Unit,
+    onSaveReport: (Long) -> Unit,
+    onExportJson: (Long) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var newName    by remember { mutableStateOf("") }
@@ -131,34 +139,10 @@ private fun SetlistListScreen(
         containerColor = Color.Transparent,
         topBar = { 
             TopAppBar(
-                title = { Text("Setlists", color = Color.White) },
+                title = { Text("Setlists", color = MaterialTheme.colorScheme.onSurface) },
                 actions = {
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Import Backup Data") } },
-                        state = rememberTooltipState()
-                    ) {
-                        IconButton(onClick = onImport) {
-                            Icon(Icons.Default.UploadFile, "Import", tint = Color.White)
-                        }
-                    }
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Full JSON Backup") } },
-                        state = rememberTooltipState()
-                    ) {
-                        IconButton(onClick = onBackup) {
-                            Icon(Icons.Default.Backup, "Backup All", tint = Color.White)
-                        }
-                    }
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Create a new setlist") } },
-                        state = rememberTooltipState()
-                    ) {
-                        TextButton(onClick = { showDialog = true }) {
-                            Text("NEW SETLIST", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        }
+                    TextButton(onClick = { showDialog = true }) {
+                        Text("NEW SETLIST", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -176,7 +160,7 @@ private fun SetlistListScreen(
 
                     state.setlists.isEmpty() ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("No setlists yet. Tap NEW SETLIST.", color = Color.White.copy(alpha = 0.5f))
+                            Text("No setlists yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
                     else ->
@@ -184,16 +168,16 @@ private fun SetlistListScreen(
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(state.setlists, key = { it.id() }) { setlist ->
+                            itemsIndexed(state.setlists, key = { _, setlist -> setlist.id() }) { _, setlist ->
                                 SetlistCard(
                                     setlist = setlist, 
                                     onClick = { onOpen(setlist.id()) },
                                     onDelete = { onDelete(setlist.id()) },
-                                    onShare = { onShareSetlist(setlist.id()) },
-                                    onPrint = { onPrintSetlist(setlist.id()) },
-                                    onCopy  = { onCopySetlist(setlist.id()) },
-                                    onSave  = { onSaveSetlist(setlist.id()) },
-                                    onExport = { onExportSetlist(setlist.id()) }
+                                    onCopyReport = { onCopyReport(setlist.id()) },
+                                    onShareReport = { onShareReport(setlist.id()) },
+                                    onPrintReport = { onPrintReport(setlist.id()) },
+                                    onSaveReport = { onSaveReport(setlist.id()) },
+                                    onExportJson = { onExportJson(setlist.id()) }
                                 )
                             }
                         }
@@ -209,14 +193,14 @@ private fun SetlistCard(
     setlist: Setlist, 
     onClick: () -> Unit, 
     onDelete: () -> Unit,
-    onShare: () -> Unit,
-    onPrint: () -> Unit,
-    onCopy: () -> Unit,
-    onSave: () -> Unit,
-    onExport: () -> Unit
+    onCopyReport: () -> Unit,
+    onShareReport: () -> Unit,
+    onPrintReport: () -> Unit,
+    onSaveReport: () -> Unit,
+    onExportJson: () -> Unit
 ) {
-    var showShareMenu by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showShareMenu by remember { mutableStateOf(false) }
 
     if (showDeleteDialog) {
         AlertDialog(
@@ -238,19 +222,22 @@ private fun SetlistCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        )
     ) {
         Row(
-            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+            modifier = Modifier.padding(16.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(setlist.name(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(setlist.name(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 if (!setlist.notes().isNullOrBlank()) {
                     Text(
                         setlist.notes()!!, 
                         style = MaterialTheme.typography.bodySmall, 
-                        color = Color.White.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         maxLines = 1,
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -258,14 +245,8 @@ private fun SetlistCard(
             }
             
             Box {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Share or Print Setlist") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = { showShareMenu = true }) {
-                        Icon(Icons.Default.Share, "Share", tint = Color.White.copy(alpha = 0.7f))
-                    }
+                IconButton(onClick = { showShareMenu = true }) {
+                    Icon(Icons.Default.Share, "Share", tint = MaterialTheme.colorScheme.primary)
                 }
                 DropdownMenu(
                     expanded = showShareMenu,
@@ -273,41 +254,35 @@ private fun SetlistCard(
                 ) {
                     DropdownMenuItem(
                         text = { Text("📋 Copy Report") },
-                        onClick = { onCopy(); showShareMenu = false },
+                        onClick = { onCopyReport(); showShareMenu = false },
                         leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
                     )
                     DropdownMenuItem(
                         text = { Text("📤 Share Report File") },
-                        onClick = { onShare(); showShareMenu = false },
+                        onClick = { onShareReport(); showShareMenu = false },
                         leadingIcon = { Icon(Icons.Default.Share, null) }
                     )
                     DropdownMenuItem(
                         text = { Text("🖨️ Print / Save PDF") },
-                        onClick = { onPrint(); showShareMenu = false },
+                        onClick = { onPrintReport(); showShareMenu = false },
                         leadingIcon = { Icon(Icons.Default.Print, null) }
                     )
                     DropdownMenuItem(
                         text = { Text("💾 Save Report to Disk") },
-                        onClick = { onSave(); showShareMenu = false },
+                        onClick = { onSaveReport(); showShareMenu = false },
                         leadingIcon = { Icon(Icons.Default.Save, null) }
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("⚙️ Export JSON (Data)") },
-                        onClick = { onExport(); showShareMenu = false },
+                        onClick = { onExportJson(); showShareMenu = false },
                         leadingIcon = { Icon(Icons.Default.Code, null) }
                     )
                 }
             }
 
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                tooltip = { PlainTooltip { Text("Delete setlist") } },
-                state = rememberTooltipState()
-            ) {
-                IconButton(onClick = { showDeleteDialog = true }) {
-                    Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
-                }
+            IconButton(onClick = { showDeleteDialog = true }) {
+                Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
             }
         }
     }
@@ -317,10 +292,13 @@ private fun SetlistCard(
 @Composable
 private fun SetlistDetailScreen(
     state: SetlistViewModel.SetlistDetailState,
+    appViewModel: AppViewModel,
     onBack: () -> Unit,
     onAddSong: (Long) -> Unit,
+    onAddLabel: (String) -> Unit,
     onRemoveItem: (Long) -> Unit,
     onUpdateNotes: (String) -> Unit,
+    onUpdateItemNotes: (Long, String) -> Unit,
     onDeleteSetlist: () -> Unit,
     onMove: (Int, Int) -> Unit,
     onCommitReorder: () -> Unit,
@@ -332,6 +310,7 @@ private fun SetlistDetailScreen(
     onSongClick: (Long) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var showLabelDialog by remember { mutableStateOf(false) }
     var notes by remember(state.setlist) { mutableStateOf(state.setlist?.notes() ?: "") }
     
     val lazyListState = rememberLazyListState()
@@ -342,13 +321,67 @@ private fun SetlistDetailScreen(
     val currentOnCommitReorder by rememberUpdatedState(onCommitReorder)
 
     var showShareMenu by remember { mutableStateOf(false) }
+    
+    var editingItemNote by remember { mutableStateOf<SetlistItem?>(null) }
 
     if (showAddDialog) {
         AddSongDialog(
             availableSongs = state.availableSongs,
-            alreadyAdded   = state.items.map { it.songId() }.toSet(),
+            alreadyAdded   = state.items.filter { it.itemType() == SetlistItem.ItemType.SONG }.map { it.songId() }.toSet(),
             onAdd          = { onAddSong(it.id()); showAddDialog = false },
             onDismiss      = { showAddDialog = false }
+        )
+    }
+    
+    if (showLabelDialog) {
+        var labelText by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showLabelDialog = false },
+            title = { Text("Add Section Label (e.g. SET 2)") },
+            text = {
+                OutlinedTextField(
+                    value = labelText,
+                    onValueChange = { labelText = it },
+                    placeholder = { Text("Label name") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onAddLabel(labelText); showLabelDialog = false },
+                    enabled = labelText.isNotBlank()
+                ) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLabelDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+    
+    if (editingItemNote != null) {
+        var currentText by remember { mutableStateOf(editingItemNote!!.performanceNotes() ?: "") }
+        AlertDialog(
+            onDismissRequest = { editingItemNote = null },
+            title = { Text(if (editingItemNote!!.itemType() == SetlistItem.ItemType.HEADER) "Edit Label" else "Song Performance Note") },
+            text = {
+                OutlinedTextField(
+                    value = currentText,
+                    onValueChange = { currentText = it },
+                    placeholder = { Text("Enter text...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3
+                )
+            },
+            confirmButton = {
+                Button(onClick = { 
+                    onUpdateItemNotes(editingItemNote!!.id(), currentText)
+                    editingItemNote = null 
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingItemNote = null }) { Text("Cancel") }
+            }
         )
     }
 
@@ -356,69 +389,70 @@ private fun SetlistDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(state.setlist?.name() ?: "Setlist", color = Color.White) },
+                title = { 
+                    if (state.isLoading) {
+                        Text("Loading...", color = MaterialTheme.colorScheme.onSurface)
+                    } else {
+                        Text(state.setlist?.name() ?: "Setlist", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 actions = {
-                    Box {
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Share or Print Setlist") } },
-                            state = rememberTooltipState()
-                        ) {
+                    if (!state.isLoading) {
+                        Box {
                             IconButton(onClick = { showShareMenu = true }) {
-                                Icon(Icons.Default.Share, "Share", tint = Color.White)
+                                Icon(Icons.Default.Share, "Share", tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            DropdownMenu(
+                                expanded = showShareMenu,
+                                onDismissRequest = { showShareMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("📋 Copy Report") },
+                                    onClick = { onCopyReport(); showShareMenu = false },
+                                    leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("📤 Share Report File") },
+                                    onClick = { onShareReport(); showShareMenu = false },
+                                    leadingIcon = { Icon(Icons.Default.Share, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("🖨️ Print / Save PDF") },
+                                    onClick = { onPrintReport(); showShareMenu = false },
+                                    leadingIcon = { Icon(Icons.Default.Print, null) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("💾 Save Report to Disk") },
+                                    onClick = { onSaveReport(); showShareMenu = false },
+                                    leadingIcon = { Icon(Icons.Default.Save, null) }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("⚙️ Export JSON (Data)") },
+                                    onClick = { onExportJson(); showShareMenu = false },
+                                    leadingIcon = { Icon(Icons.Default.Code, null) }
+                                )
                             }
                         }
-                        DropdownMenu(
-                            expanded = showShareMenu,
-                            onDismissRequest = { showShareMenu = false }
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Delete this setlist") } },
+                            state = rememberTooltipState()
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("📋 Copy Report") },
-                                onClick = { onCopyReport(); showShareMenu = false },
-                                leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("📤 Share Report File") },
-                                onClick = { onShareReport(); showShareMenu = false },
-                                leadingIcon = { Icon(Icons.Default.Share, null) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("🖨️ Print / Save PDF") },
-                                onClick = { onPrintReport(); showShareMenu = false },
-                                leadingIcon = { Icon(Icons.Default.Print, null) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("💾 Save Report to Disk") },
-                                onClick = { onSaveReport(); showShareMenu = false },
-                                leadingIcon = { Icon(Icons.Default.Save, null) }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("⚙️ Export JSON (Data)") },
-                                onClick = { onExportJson(); showShareMenu = false },
-                                leadingIcon = { Icon(Icons.Default.Code, null) }
-                            )
+                            IconButton(onClick = onDeleteSetlist) {
+                                Icon(Icons.Default.Delete, "Delete Setlist", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
+                            }
                         }
-                    }
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Delete this setlist") } },
-                        state = rememberTooltipState()
-                    ) {
-                        IconButton(onClick = onDeleteSetlist) {
-                            Icon(Icons.Default.Delete, "Delete Setlist", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
+                        
+                        IconButton(onClick = { showLabelDialog = true }) {
+                            Icon(Icons.Default.Bookmark, "Add Label", tint = MaterialTheme.colorScheme.primary)
                         }
-                    }
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Add song from library") } },
-                        state = rememberTooltipState()
-                    ) {
+
                         TextButton(onClick = { showAddDialog = true }) {
                             Text("ADD SONG", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         }
@@ -429,118 +463,188 @@ private fun SetlistDetailScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            Column(modifier = Modifier.fillMaxWidth().widthIn(max = 800.dp)) {
-                
-                Surface(
-                    color = Color.Black.copy(alpha = 0.3f),
-                    modifier = Modifier.padding(16.dp),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Timer, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            val minutes = state.totalDurationSeconds / 60
-                            val seconds = state.totalDurationSeconds % 60
-                            Text(
-                                "Total Time: ${minutes}:${seconds.toString().padStart(2, '0')}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text("${state.items.size} songs", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.5f))
-                        }
-                        
-                        Spacer(Modifier.height(16.dp))
-                        
-                        TextField(
-                            value = notes,
-                            onValueChange = { 
-                                notes = it
-                                onUpdateNotes(it)
-                            },
-                            placeholder = { Text("Setlist notes (venue, gear, instructions...)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                disabledContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.White.copy(alpha = 0.2f),
-                                unfocusedIndicatorColor = Color.White.copy(alpha = 0.1f)
-                            ),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
-                        )
-                    }
-                }
-
-                if (state.items.isEmpty() && !state.isLoading) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No songs yet.", color = Color.White.copy(alpha = 0.5f))
-                    }
-                } else {
-                    LazyColumn(
-                        state = lazyListState,
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.pointerInput(Unit) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { offset ->
-                                    dragOffset = 0f
-                                    lazyListState.layoutInfo.visibleItemsInfo
-                                        .firstOrNull { item -> offset.y.toInt() in item.offset..(item.offset + item.size) }
-                                        ?.let { item -> draggingItemIndex = item.index }
+            if (state.isLoading) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            } else {
+                Column(modifier = Modifier.fillMaxWidth().widthIn(max = 800.dp)) {
+                    
+                    Surface(
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                        modifier = Modifier.padding(16.dp),
+                        shape = MaterialTheme.shapes.medium
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Timer, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                val minutes = state.totalDurationSeconds / 60
+                                val seconds = state.totalDurationSeconds % 60
+                                Text(
+                                    "Total Time: ${minutes}:${seconds.toString().padStart(2, '0')}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text("${state.items.count { it.itemType() == SetlistItem.ItemType.SONG }} songs", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                            }
+                            
+                            Spacer(Modifier.height(16.dp))
+                            
+                            TextField(
+                                value = notes,
+                                onValueChange = { 
+                                    notes = it
+                                    onUpdateNotes(it)
                                 },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    dragOffset += dragAmount.y
-                                    
-                                    val currentDraggingIndex = draggingItemIndex ?: return@detectDragGesturesAfterLongPress
-                                    val draggingItemInfo = lazyListState.layoutInfo.visibleItemsInfo
-                                        .find { it.index == currentDraggingIndex } ?: return@detectDragGesturesAfterLongPress
-                                    
-                                    val targetItem = lazyListState.layoutInfo.visibleItemsInfo
-                                        .find { item -> 
-                                            item.index != currentDraggingIndex && 
-                                            (draggingItemInfo.offset + dragOffset).toInt() in item.offset..(item.offset + item.size)
+                                placeholder = { Text("Setlist notes (venue, gear, instructions...)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                    unfocusedIndicatorColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+                            )
+                        }
+                    }
+
+                    if (state.items.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No items yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        LazyColumn(
+                            state = lazyListState,
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.pointerInput(Unit) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { offset ->
+                                        dragOffset = 0f
+                                        val item = lazyListState.layoutInfo.visibleItemsInfo
+                                            .firstOrNull { it.offset <= offset.y.toInt() && (it.offset + it.size) >= offset.y.toInt() }
+                                        if (item != null) {
+                                            draggingItemIndex = item.index
                                         }
-                                    
-                                    if (targetItem != null) {
-                                        currentOnMove(currentDraggingIndex, targetItem.index)
-                                        draggingItemIndex = targetItem.index
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragOffset += dragAmount.y
+                                        
+                                        val currentIdx = draggingItemIndex ?: return@detectDragGesturesAfterLongPress
+                                        val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
+                                        val currentItemInfo = visibleItems.find { it.index == currentIdx } ?: return@detectDragGesturesAfterLongPress
+                                        
+                                        val hoverY = currentItemInfo.offset + (currentItemInfo.size / 2) + dragOffset
+                                        
+                                        val targetItem = visibleItems.find { it.index != currentIdx && hoverY.toInt() in it.offset..(it.offset + it.size) }
+                                        
+                                        if (targetItem != null) {
+                                            currentOnMove(currentIdx, targetItem.index)
+                                            draggingItemIndex = targetItem.index
+                                            dragOffset = 0f
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        draggingItemIndex = null
+                                        dragOffset = 0f
+                                        currentOnCommitReorder()
+                                    },
+                                    onDragCancel = {
+                                        draggingItemIndex = null
                                         dragOffset = 0f
                                     }
-                                },
-                                onDragEnd = {
-                                    draggingItemIndex = null
-                                    dragOffset = 0f
-                                    currentOnCommitReorder()
-                                },
-                                onDragCancel = {
-                                    draggingItemIndex = null
-                                    dragOffset = 0f
-                                }
-                            )
-                        }
-                    ) {
-                        itemsIndexed(state.items, key = { _, item -> item.id() }) { index, item ->
-                            val song = state.availableSongs.find { it.id() == item.songId() }
-                            val isDragging = index == draggingItemIndex
-                            
-                            Box(Modifier.animateItem()) {
-                                SetlistItemCard(
-                                    position = index + 1,
-                                    item     = item,
-                                    song     = song,
-                                    isDragging = isDragging,
-                                    dragOffset = if (isDragging) dragOffset else 0f,
-                                    onRemove = { onRemoveItem(item.id()) },
-                                    onClick  = { onSongClick(item.songId()) }
                                 )
+                            }
+                        ) {
+                            itemsIndexed(state.items, key = { _, item -> item.id() }) { index, item ->
+                                val song = state.availableSongs.find { it.id() == item.songId() }
+                                val isDragging = index == draggingItemIndex
+                                
+                                Box(Modifier.animateItem()) {
+                                    if (item.itemType() == SetlistItem.ItemType.HEADER) {
+                                        SetlistHeaderCard(
+                                            item = item,
+                                            isDragging = isDragging,
+                                            dragOffset = if (isDragging) dragOffset else 0f,
+                                            onRemove = { onRemoveItem(item.id()) },
+                                            onEdit = { editingItemNote = item }
+                                        )
+                                    } else {
+                                        SetlistItemCard(
+                                            position = state.items.take(index).count { it.itemType() == SetlistItem.ItemType.SONG } + 1,
+                                            item     = item,
+                                            song     = song,
+                                            isDragging = isDragging,
+                                            dragOffset = if (isDragging) dragOffset else 0f,
+                                            onRemove = { onRemoveItem(item.id()) },
+                                            onClick  = { onSongClick(item.songId()) },
+                                            onEditNotes = { editingItemNote = item },
+                                            showNotes = appViewModel.context.settingsService().getBoolean("report.showNotes", true)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetlistHeaderCard(
+    item: SetlistItem,
+    isDragging: Boolean,
+    dragOffset: Float,
+    onRemove: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
+    
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .shadow(elevation, shape = MaterialTheme.shapes.small)
+            .graphicsLayer { translationY = dragOffset }
+            .zIndex(if (isDragging) 1f else 0f),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Reorder, 
+                null,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
+            )
+            
+            Text(
+                text = item.performanceNotes()?.uppercase() ?: "SECTION",
+                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = 2.sp
+            )
+            
+            IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+            
+            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.Close, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
             }
         }
     }
@@ -555,7 +659,9 @@ private fun SetlistItemCard(
     isDragging: Boolean = false,
     dragOffset: Float = 0f,
     onRemove: () -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onEditNotes: () -> Unit,
+    showNotes: Boolean
 ) {
     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
     
@@ -572,7 +678,8 @@ private fun SetlistItemCard(
         colors = CardDefaults.cardColors(
             containerColor = if (isDragging) 
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f) 
-                else MaterialTheme.colorScheme.surfaceVariant
+                else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
         Row(
@@ -582,7 +689,7 @@ private fun SetlistItemCard(
             Icon(
                 Icons.Default.Reorder, 
                 contentDescription = "Drag to reorder",
-                tint = Color.White.copy(alpha = 0.6f),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 modifier = Modifier.padding(end = 12.dp).size(24.dp)
             )
 
@@ -594,15 +701,32 @@ private fun SetlistItemCard(
                 modifier = Modifier.width(32.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(song?.title() ?: "Unknown", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                song?.artist()?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
+                Text(song?.title() ?: "Unknown", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                
+                if (showNotes && !item.performanceNotes().isNullOrBlank()) {
+                    Text(
+                        item.performanceNotes()!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
                 }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     song?.bpm()?.let { SongChip("$it BPM") }
                     song?.key()?.let { SongChip(it) }
                 }
             }
+
+            IconButton(onClick = onEditNotes) {
+                Icon(
+                    if (item.performanceNotes().isNullOrBlank()) Icons.AutoMirrored.Filled.NoteAdd else Icons.Default.EditNote,
+                    "Edit notes",
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
+            }
+
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                 tooltip = { PlainTooltip { Text("Remove from setlist") } },
@@ -659,13 +783,13 @@ private fun AddSongDialog(
 private fun SongChip(label: String) {
     Surface(
         shape = MaterialTheme.shapes.small,
-        color = Color.White.copy(alpha = 0.15f)
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     ) {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

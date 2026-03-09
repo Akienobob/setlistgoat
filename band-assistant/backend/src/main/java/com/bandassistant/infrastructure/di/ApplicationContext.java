@@ -6,9 +6,6 @@ import com.bandassistant.repository.*;
 import com.bandassistant.service.*;
 
 import javax.sql.DataSource;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 
@@ -41,8 +38,9 @@ public class ApplicationContext implements AutoCloseable {
         this.dataSource = dbConfig.dataSource();
         this.jdbcHelper = new JdbcHelper(dataSource);
 
-        // Для тестов держим одно соединение открытым
-        if (dbPath.contains("test") || dbPath.equals(":memory:")) {
+        // Если это база в памяти для тестов, открываем постоянное соединение,
+        // чтобы база не удалялась при закрытии временных соединений в JdbcHelper.
+        if (dbPath.contains(":memory:")) {
             try {
                 this.keepAliveConnection = dataSource.getConnection();
             } catch (SQLException e) {
@@ -64,7 +62,7 @@ public class ApplicationContext implements AutoCloseable {
         this.setlistService   = new SetlistService(setlistRepository, songRepository, variantRepository);
         this.metronomeService = new MetronomeService();
         this.timelineService  = new TimelineService();
-        this.exportService    = new ExportService(songService, setlistService, structureService);
+        this.exportService    = new ExportService(songService, setlistService, structureService, variantService);
         this.settingsService  = new SettingsService(settingsRepository);
     }
 
@@ -73,18 +71,13 @@ public class ApplicationContext implements AutoCloseable {
     }
 
     /** 
-     * Создаем временный файл для тестов - это самый надежный способ обеспечить 
-     * персистентность таблиц между соединениями в тестах.
+     * Создаем контекст с базой в памяти для тестов.
+     * Используем shared cache, чтобы таблицы были видны всем соединениям.
      */
     public static ApplicationContext inMemory() {
-        try {
-            Path tempDep = Files.createTempFile("band_assistant_test_", ".db");
-            tempDep.toFile().deleteOnExit();
-            return new ApplicationContext(tempDep.toAbsolutePath().toString());
-        } catch (IOException e) {
-            // fallback to memory if temp file fails
-            return new ApplicationContext(":memory:");
-        }
+        // Добавляем уникальный ID, чтобы разные запуски тестов не пересекались
+        String dbName = "mem_test_" + System.nanoTime();
+        return new ApplicationContext("file:" + dbName + "?mode=memory&cache=shared");
     }
 
     @Override

@@ -63,9 +63,19 @@ public class SetlistService {
         return setlistRepository.saveItem(item);
     }
 
+    public SetlistItem addLabelToSetlist(long setlistId, String title) {
+        getSetlistById(setlistId);
+        var existing = setlistRepository.findItemsBySetlistId(setlistId);
+        int nextIndex = existing.size();
+        var item = SetlistItem.createHeader(setlistId, title, nextIndex);
+        return setlistRepository.saveItem(item);
+    }
+
     public SetlistItem updateItem(SetlistItem item) {
         requireItemExists(item.id());
-        if (item.variantId() != null) requireVariantExists(item.variantId());
+        if (item.itemType() == SetlistItem.ItemType.SONG && item.variantId() != null) {
+            requireVariantExists(item.variantId());
+        }
         return setlistRepository.updateItem(item);
     }
 

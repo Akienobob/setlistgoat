@@ -7,14 +7,24 @@ public record SetlistItem(
         Long variantId,
         int orderIndex,
         String performanceNotes,
-        Integer transitionSeconds
+        Integer transitionSeconds,
+        ItemType itemType
 ) {
-    public static SetlistItem create(long setlistId, long songId, int orderIndex) {
-        return new SetlistItem(0, setlistId, songId, null, orderIndex, null, null);
+    public enum ItemType {
+        SONG,
+        HEADER
     }
 
-    public SetlistItem withVariant(Long variantId)             { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, performanceNotes, transitionSeconds); }
-    public SetlistItem withOrderIndex(int orderIndex)          { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, performanceNotes, transitionSeconds); }
-    public SetlistItem withNotes(String notes)                 { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, notes, transitionSeconds); }
-    public SetlistItem withTransition(Integer transitionSecs)  { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, performanceNotes, transitionSecs); }
+    public static SetlistItem create(long setlistId, long songId, int orderIndex) {
+        return new SetlistItem(0, setlistId, songId, null, orderIndex, null, null, ItemType.SONG);
+    }
+
+    public static SetlistItem createHeader(long setlistId, String title, int orderIndex) {
+        return new SetlistItem(0, setlistId, 0, null, orderIndex, title, null, ItemType.HEADER);
+    }
+
+    public SetlistItem withVariant(Long variantId)             { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, performanceNotes, transitionSeconds, itemType); }
+    public SetlistItem withOrderIndex(int orderIndex)          { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, performanceNotes, transitionSeconds, itemType); }
+    public SetlistItem withNotes(String notes)                 { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, notes, transitionSeconds, itemType); }
+    public SetlistItem withTransition(Integer transitionSecs)  { return new SetlistItem(id, setlistId, songId, variantId, orderIndex, performanceNotes, transitionSecs, itemType); }
 }

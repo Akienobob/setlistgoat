@@ -6,6 +6,7 @@ import com.bandassistant.util.PlatformFileHandler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 class AppViewModel(
     val context: ApplicationContext,
@@ -21,10 +22,17 @@ class AppViewModel(
         data object Setlists : Screen
         data class SetlistEditor(val setlistId: Long) : Screen
         data object Metronome : Screen
+        data object Settings : Screen
     }
 
     private val _currentScreen = MutableStateFlow<Screen>(Screen.Splash)
     val currentScreen: StateFlow<Screen> = _currentScreen.asStateFlow()
+
+    private val _isDarkTheme = MutableStateFlow(true)
+    val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
+
+    private val _fontScale = MutableStateFlow(1.0f)
+    val fontScale: StateFlow<Float> = _fontScale.asStateFlow()
 
     private val backStack = ArrayDeque<Screen>()
 
@@ -34,12 +42,30 @@ class AppViewModel(
             context.setlistService(), 
             context.songService(),
             context.structureService(),
+            context.variantService(),
             context.exportService(),
             context.settingsService()
         ) 
     }
     
     val metronomeViewModel   by lazy { MetronomeViewModel(context.metronomeService(), metronomeEngine) }
+
+    init {
+        _isDarkTheme.value = context.settingsService().getBoolean("app.isDarkTheme", true)
+        _fontScale.value = context.settingsService().getSetting("app.fontScale", "1.0").toFloat()
+    }
+
+    fun toggleTheme() {
+        _isDarkTheme.update { !it }
+        context.settingsService().saveBoolean("app.isDarkTheme", _isDarkTheme.value)
+    }
+
+    fun setFontScale(scale: Float) {
+        _fontScale.value = scale
+        context.settingsService().saveSetting("app.fontScale", scale.toString())
+    }
+
+    fun getFontScale(): Float = _fontScale.value
 
     fun navigate(screen: Screen) {
         backStack.addLast(_currentScreen.value)

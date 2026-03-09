@@ -1,7 +1,6 @@
 package com.bandassistant.ui
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,9 +8,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +30,7 @@ import com.bandassistant.ui.screens.setlists.SetlistsScreen
 import com.bandassistant.ui.screens.songs.SongEditorScreen
 import com.bandassistant.ui.screens.songs.SongLibraryScreen
 import com.bandassistant.ui.screens.songs.StructureEditorScreen
+import com.bandassistant.ui.screens.settings.SettingsScreen
 import com.bandassistant.ui.theme.BandAssistantTheme
 import com.bandassistant.ui.utils.PlatformBackHandler
 import com.bandassistant.viewmodel.AppViewModel
@@ -39,35 +39,40 @@ import bandassistant.composeapp.generated.resources.*
 import kotlinx.coroutines.delay
 
 private data class NavItem(
-    val label: String,
+    val label: String?,
     val icon: ImageVector,
     val screen: AppViewModel.Screen
 )
 
 private val navItems = listOf(
     NavItem("Songs",     Icons.Default.Home,         AppViewModel.Screen.SongLibrary),
-    NavItem("Setlists",  Icons.Default.List,         AppViewModel.Screen.Setlists),
+    NavItem("Setlists",  Icons.AutoMirrored.Filled.List, AppViewModel.Screen.Setlists),
     NavItem("Metronome", Icons.Default.PlayArrow,    AppViewModel.Screen.Metronome),
+    NavItem(null,        Icons.Default.MoreVert,     AppViewModel.Screen.Settings),
 )
 
 @Composable
 fun BandAssistantApp(appViewModel: AppViewModel) {
-    BandAssistantTheme {
+    val darkTheme by appViewModel.isDarkTheme.collectAsState()
+    val fontScale by appViewModel.fontScale.collectAsState()
+    
+    BandAssistantTheme(darkTheme = darkTheme, fontScale = fontScale) {
         val screen by appViewModel.currentScreen.collectAsState()
 
         if (screen is AppViewModel.Screen.Splash) {
             SplashScreen(onFinished = { appViewModel.replace(AppViewModel.Screen.SongLibrary) })
         } else {
-            MainAppContent(appViewModel, screen)
+            MainAppContent(appViewModel, screen, darkTheme)
         }
     }
 }
 
 @Composable
-private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Screen) {
+private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Screen, darkTheme: Boolean) {
     val isRootScreen = screen is AppViewModel.Screen.SongLibrary
             || screen is AppViewModel.Screen.Setlists
             || screen is AppViewModel.Screen.Metronome
+            || screen is AppViewModel.Screen.Settings
 
     PlatformBackHandler(enabled = !isRootScreen) {
         appViewModel.navigateBack()
@@ -75,27 +80,32 @@ private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Scre
 
     Box(modifier = Modifier
         .fillMaxSize()
-        .background(Color.Black)
+        .background(if (darkTheme) Color.Black else Color.White)
         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
     ) {
-        Image(
-            painter = painterResource(Res.drawable.bg_studio),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = 0.5f 
-        )
+        if (darkTheme) {
+            Image(
+                painter = painterResource(Res.drawable.bg_studio),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alpha = 0.5f 
+            )
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.3f),
-                            Color.Black.copy(alpha = 0.8f)
+                    if (darkTheme) {
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.8f))
                         )
-                    )
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.9f), Color.White)
+                        )
+                    }
                 )
         )
 
@@ -103,7 +113,7 @@ private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Scre
             containerColor = Color.Transparent,
             bottomBar = {
                 if (isRootScreen) {
-                    BottomAppBar(appViewModel, screen)
+                    BottomAppBar(appViewModel, screen, darkTheme)
                 }
             }
         ) { innerPadding ->
@@ -142,6 +152,9 @@ private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Scre
                     is AppViewModel.Screen.Metronome ->
                         MetronomeScreen(appViewModel.metronomeViewModel)
                     
+                    is AppViewModel.Screen.Settings ->
+                        SettingsScreen(appViewModel)
+                    
                     else -> {} 
                 }
             }
@@ -156,33 +169,26 @@ private fun SplashScreen(onFinished: () -> Unit) {
         onFinished()
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // ТВОЙ ФОН: bg_splash. Теперь он помещается целиком и прижат к низу.
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        // Вместо растягивания фоновой картинки на весь экран, 
+        // мы выводим логотип logo_goat аккуратно по центру
         Image(
-            painter = painterResource(Res.drawable.bg_splash), 
+            painter = painterResource(Res.drawable.logo_goat), 
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.size(240.dp), // Фиксированный размер, чтобы не "растягивалось"
             contentScale = ContentScale.Fit,
-            alignment = Alignment.BottomCenter
+            alignment = Alignment.Center
         )
         
         Column(
-            modifier = Modifier.fillMaxSize().padding(bottom = 48.dp),
+            modifier = Modifier.fillMaxSize().padding(bottom = 64.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Bottom
         ) {
-            Text(
-                "SetListGOAT",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black,
-                color = Color.White.copy(alpha = 0.8f),
-                letterSpacing = 4.sp
-            )
-            Spacer(Modifier.height(16.dp))
             CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 2.dp
+                modifier = Modifier.size(32.dp),
+                color = Color(0xFFFFB300), 
+                strokeWidth = 3.dp
             )
         }
     }
@@ -191,10 +197,11 @@ private fun SplashScreen(onFinished: () -> Unit) {
 @Composable
 private fun BottomAppBar(
     appViewModel: AppViewModel,
-    currentScreen: AppViewModel.Screen
+    currentScreen: AppViewModel.Screen,
+    darkTheme: Boolean
 ) {
     Surface(
-        color = Color.Black.copy(alpha = 0.6f),
+        color = if (darkTheme) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.8f),
         tonalElevation = 0.dp
     ) {
         Box(
@@ -215,18 +222,28 @@ private fun BottomAppBar(
                         is AppViewModel.Screen.SongLibrary -> item.screen is AppViewModel.Screen.SongLibrary
                         is AppViewModel.Screen.Setlists -> item.screen is AppViewModel.Screen.Setlists
                         is AppViewModel.Screen.Metronome -> item.screen is AppViewModel.Screen.Metronome
+                        is AppViewModel.Screen.Settings -> item.screen is AppViewModel.Screen.Settings
                         else -> false
                     }
 
                     Box(
                         modifier = Modifier
-                            .width(120.dp)
+                            .width(90.dp)
                             .fillMaxHeight()
                             .clip(MaterialTheme.shapes.medium)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = ripple(color = MaterialTheme.colorScheme.primary),
-                                onClick = { if (!selected) appViewModel.replace(item.screen) }
+                                onClick = { 
+                                    if (selected) {
+                                        if (item.screen is AppViewModel.Screen.Setlists) {
+                                            appViewModel.setlistViewModel.closeDetail()
+                                        }
+                                        appViewModel.replace(item.screen)
+                                    } else {
+                                        appViewModel.replace(item.screen)
+                                    }
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -243,17 +260,19 @@ private fun BottomAppBar(
                             ) {
                                 Icon(
                                     item.icon,
-                                    contentDescription = null,
+                                    contentDescription = item.label ?: "More",
                                     tint = if (selected) MaterialTheme.colorScheme.primary else Color.Gray
                                 )
                             }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = item.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) Color.White else Color.Gray,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                            )
+                            item.label?.let {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Gray,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
                         }
                     }
                 }

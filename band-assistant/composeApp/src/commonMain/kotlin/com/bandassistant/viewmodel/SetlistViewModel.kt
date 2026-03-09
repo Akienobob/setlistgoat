@@ -8,6 +8,7 @@ import com.bandassistant.report.ReportGenerator
 import com.bandassistant.service.SetlistService
 import com.bandassistant.service.SongService
 import com.bandassistant.service.StructureService
+import com.bandassistant.service.VariantService
 import com.bandassistant.service.ExportService
 import com.bandassistant.service.SettingsService
 import com.bandassistant.util.PlatformFileHandler
@@ -21,6 +22,7 @@ class SetlistViewModel(
     private val setlistService: SetlistService,
     private val songService: SongService,
     private val structureService: StructureService,
+    private val variantService: VariantService,
     private val exportService: ExportService,
     private val settingsService: SettingsService
 ) {
@@ -84,9 +86,15 @@ class SetlistViewModel(
     private fun calculateTotalTime(items: List<SetlistItem>, allSongs: List<Song>): Long {
         var totalSec = 0L
         for (item in items) {
+            if (item.itemType() == SetlistItem.ItemType.HEADER) continue
+            
             val song = allSongs.find { it.id() == item.songId() }
             if (song != null) {
-                val bpm = song.bpm()?.toDouble() ?: 120.0
+                val variant = item.variantId()?.let { 
+                    runCatching { variantService.getVariantsForSong(song.id()).find { v -> v.id() == it } }.getOrNull()
+                }
+                
+                val bpm = variant?.bpmOverride()?.toDouble() ?: song.bpm()?.toDouble() ?: 120.0
                 val sections = structureService.getSectionsForSong(song.id())
                 totalSec += sections.sumOf { s ->
                     val bars = s.measureCount() ?: 0
@@ -97,6 +105,12 @@ class SetlistViewModel(
             totalSec += (item.transitionSeconds() ?: 0).toLong()
         }
         return totalSec
+    }
+
+    private fun getFullReportHtml(setlist: Setlist, items: List<SetlistItem>, songs: List<Song>, totalSec: Long): String {
+        return ReportGenerator.generateSetlistHtml(
+            setlist, items, songs, totalSec, getCurrentDateString(), getReportConfig()
+        )
     }
 
     fun moveItem(fromIndex: Int, toIndex: Int) {
@@ -127,10 +141,33 @@ class SetlistViewModel(
         }
     }
 
+    fun updateItemNotes(itemId: Long, notes: String) {
+        val items = _detailState.value.items.toMutableList()
+        val index = items.indexOfFirst { it.id() == itemId }
+        if (index != -1) {
+            val updatedItem = items[index].withNotes(notes)
+            items[index] = updatedItem
+            _detailState.update { it.copy(items = items) }
+            
+            scope.launch {
+                runCatching { setlistService.updateItem(updatedItem) }
+            }
+        }
+    }
+
     fun addSongToCurrentSetlist(songId: Long) {
         val current = _detailState.value.setlist ?: return
         scope.launch {
             runCatching { setlistService.addSongToSetlist(current.id(), songId, null) }
+                .onSuccess { openSetlist(current.id()) }
+                .onFailure { e -> _detailState.update { s -> s.copy(error = e.message) } }
+        }
+    }
+
+    fun addLabelToSetlist(title: String) {
+        val current = _detailState.value.setlist ?: return
+        scope.launch {
+            runCatching { setlistService.addLabelToSetlist(current.id(), title) }
                 .onSuccess { openSetlist(current.id()) }
                 .onFailure { e -> _detailState.update { s -> s.copy(error = e.message) } }
         }
@@ -179,39 +216,23 @@ class SetlistViewModel(
         )
     }
 
-    private suspend fun getSetlistReportHtmlSync(setlistId: Long): String? {
-        return runCatching {
-            val setlist = setlistService.getSetlistById(setlistId)
-            val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
-            val allSongs = songService.getAllSongs()
-            
-            // For simplicity, we calculate total time roughly here if not available
-            var totalSec = 0L
-            for (item in items) {
-                val song = allSongs.find { it.id() == item.songId() }
-                if (song != null) {
-                    val bpm = song.bpm()?.toDouble() ?: 120.0
-                    val sections = structureService.getSectionsForSong(song.id())
-                    totalSec += sections.sumOf { s ->
-                        val bars = s.measureCount() ?: 0
-                        val num = s.tsNumerator() ?: 4
-                        ((bars * num * 60.0) / bpm).toLong()
-                    }
-                }
-                totalSec += (item.transitionSeconds() ?: 0).toLong()
-            }
-
-            ReportGenerator.generateSetlistHtml(
-                setlist, items, allSongs, totalSec, getCurrentDateString(), getReportConfig()
-            )
-        }.getOrNull()
+    fun shareSetlistReport(fileHandler: PlatformFileHandler) {
+        val state = _detailState.value
+        val setlist = state.setlist ?: return
+        val html = getFullReportHtml(setlist, state.items, state.availableSongs, state.totalDurationSeconds)
+        val fileName = "Setlist_Report_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
+        fileHandler.shareFile(fileName, html, "text/html")
     }
 
     fun shareSetlistReportById(setlistId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull() ?: return@launch
-            val html = getSetlistReportHtmlSync(setlistId) ?: return@launch
-            val fileName = "Setlist_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
+            val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
+            val allSongs = songService.getAllSongs()
+            val totalSec = calculateTotalTime(items, allSongs)
+            
+            val html = getFullReportHtml(setlist, items, allSongs, totalSec)
+            val fileName = "Setlist_Report_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
             fileHandler.shareFile(fileName, html, "text/html")
         }
     }
@@ -219,8 +240,12 @@ class SetlistViewModel(
     fun saveSetlistReportById(setlistId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull() ?: return@launch
-            val html = getSetlistReportHtmlSync(setlistId) ?: return@launch
-            val fileName = "Setlist_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
+            val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
+            val allSongs = songService.getAllSongs()
+            val totalSec = calculateTotalTime(items, allSongs)
+            
+            val html = getFullReportHtml(setlist, items, allSongs, totalSec)
+            val fileName = "Setlist_Report_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
             fileHandler.saveFile(fileName, html, "text/html")
         }
     }
@@ -228,7 +253,11 @@ class SetlistViewModel(
     fun printSetlistReportById(setlistId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull() ?: return@launch
-            val html = getSetlistReportHtmlSync(setlistId) ?: return@launch
+            val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
+            val allSongs = songService.getAllSongs()
+            val totalSec = calculateTotalTime(items, allSongs)
+            
+            val html = getFullReportHtml(setlist, items, allSongs, totalSec)
             fileHandler.printText(setlist.name(), html)
         }
     }
@@ -242,8 +271,12 @@ class SetlistViewModel(
             val text = StringBuilder()
             text.append("SETLIST: ${setlist.name().uppercase()}\n")
             items.forEachIndexed { index, item ->
-                val song = songs.find { it.id() == item.songId() }
-                text.append("${index + 1}. ${song?.title() ?: "Unknown"}\n")
+                if (item.itemType() == SetlistItem.ItemType.HEADER) {
+                    text.append("\n--- ${item.performanceNotes()?.uppercase()} ---\n")
+                } else {
+                    val song = songs.find { it.id() == item.songId() }
+                    text.append("${index + 1}. ${song?.title() ?: "Unknown"}\n")
+                }
             }
             fileHandler.copyToClipboard(text.toString())
         }
@@ -251,62 +284,36 @@ class SetlistViewModel(
 
     fun exportSetlistJsonById(setlistId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
-            val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull() ?: return@launch
             runCatching { exportService.exportSetlistToJson(setlistId) }
-                .onSuccess { json -> 
-                    val fileName = "Setlist_DATA_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.json"
+                .onSuccess { json ->
+                    val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull()
+                    val name = setlist?.name() ?: "Unknown"
+                    val fileName = "Setlist_DATA_${name.replace(" ", "_")}_${getCurrentDateString()}.json"
                     fileHandler.saveFile(fileName, json, "application/json")
                 }
         }
     }
 
-    fun getSetlistReportHtml(): String? {
-        val setlist = _detailState.value.setlist ?: return null
-        return ReportGenerator.generateSetlistHtml(
-            setlist, _detailState.value.items, _detailState.value.availableSongs,
-            _detailState.value.totalDurationSeconds, getCurrentDateString(), getReportConfig()
-        )
-    }
-
-    fun getSongReportHtml(songId: Long): String? {
-        return try {
-            val song = songService.getSongById(songId)
-            val sections = structureService.getSectionsForSong(songId)
-            ReportGenerator.generateSongHtml(song, sections, getCurrentDateString(), getReportConfig())
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    fun getSetlistJson(): String? {
-        val setlist = _detailState.value.setlist ?: return null
-        return try { exportService.exportSetlistToJson(setlist.id()) } catch (e: Exception) { null }
-    }
-
-    fun shareSetlistReport(fileHandler: PlatformFileHandler) {
-        val setlist = _detailState.value.setlist ?: return
-        val html = getSetlistReportHtml() ?: return
-        val fileName = "Setlist_Report_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
-        fileHandler.shareFile(fileName, html, "text/html")
-    }
-
     fun saveSetlistReport(fileHandler: PlatformFileHandler) {
-        val setlist = _detailState.value.setlist ?: return
-        val html = getSetlistReportHtml() ?: return
+        val state = _detailState.value
+        val setlist = state.setlist ?: return
+        val html = getFullReportHtml(setlist, state.items, state.availableSongs, state.totalDurationSeconds)
         val fileName = "Setlist_Report_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
         fileHandler.saveFile(fileName, html, "text/html")
     }
 
     fun printSetlistReport(fileHandler: PlatformFileHandler) {
-        val setlist = _detailState.value.setlist ?: return
-        val html = getSetlistReportHtml() ?: return
+        val state = _detailState.value
+        val setlist = state.setlist ?: return
+        val html = getFullReportHtml(setlist, state.items, state.availableSongs, state.totalDurationSeconds)
         fileHandler.printText(setlist.name(), html)
     }
 
     fun shareSongReport(songId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val song = songService.getSongById(songId)
-            val html = getSongReportHtml(songId) ?: return@launch
+            val sections = structureService.getSectionsForSong(songId)
+            val html = ReportGenerator.generateSongHtml(song, sections, getCurrentDateString(), getReportConfig())
             val fileName = "Song_Report_${song.title().replace(" ", "_")}_${getCurrentDateString()}.html"
             fileHandler.shareFile(fileName, html, "text/html")
         }
@@ -315,7 +322,8 @@ class SetlistViewModel(
     fun saveSongReport(songId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val song = songService.getSongById(songId)
-            val html = getSongReportHtml(songId) ?: return@launch
+            val sections = structureService.getSectionsForSong(songId)
+            val html = ReportGenerator.generateSongHtml(song, sections, getCurrentDateString(), getReportConfig())
             val fileName = "Song_Report_${song.title().replace(" ", "_")}_${getCurrentDateString()}.html"
             fileHandler.saveFile(fileName, html, "text/html")
         }
@@ -324,7 +332,8 @@ class SetlistViewModel(
     fun printSongReport(songId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val song = songService.getSongById(songId)
-            val html = getSongReportHtml(songId) ?: return@launch
+            val sections = structureService.getSectionsForSong(songId)
+            val html = ReportGenerator.generateSongHtml(song, sections, getCurrentDateString(), getReportConfig())
             fileHandler.printText(song.title(), html)
         }
     }
@@ -337,8 +346,12 @@ class SetlistViewModel(
         val text = StringBuilder()
         text.append("SETLIST: ${setlist.name().uppercase()}\n")
         items.forEachIndexed { index, item ->
-            val song = songs.find { it.id() == item.songId() }
-            text.append("${index + 1}. ${song?.title() ?: "Unknown"}\n")
+            if (item.itemType() == SetlistItem.ItemType.HEADER) {
+                text.append("\n--- ${item.performanceNotes()?.uppercase()} ---\n")
+            } else {
+                val song = songs.find { it.id() == item.songId() }
+                text.append("${index + 1}. ${song?.title() ?: "Unknown"}\n")
+            }
         }
         fileHandler.copyToClipboard(text.toString())
     }
@@ -354,9 +367,11 @@ class SetlistViewModel(
     fun exportSetlistJson(fileHandler: PlatformFileHandler) {
         val setlist = _detailState.value.setlist ?: return
         scope.launch {
-            val json = getSetlistJson() ?: return@launch
-            val fileName = "Setlist_DATA_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.json"
-            fileHandler.saveFile(fileName, json, "application/json")
+            runCatching { exportService.exportSetlistToJson(setlist.id()) }
+                .onSuccess { json ->
+                    val fileName = "Setlist_DATA_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.json"
+                    fileHandler.saveFile(fileName, json, "application/json")
+                }
         }
     }
 
@@ -378,7 +393,7 @@ class SetlistViewModel(
                     runCatching { exportService.importFromJson(json) }
                         .onSuccess { 
                             loadSetlists() 
-                            _listState.update { it.copy(error = null) }
+                            _listState.update { it.copy(error = null) } 
                         }
                         .onFailure { e -> _listState.update { it.copy(error = "Import failed: ${e.message}") } }
                 }

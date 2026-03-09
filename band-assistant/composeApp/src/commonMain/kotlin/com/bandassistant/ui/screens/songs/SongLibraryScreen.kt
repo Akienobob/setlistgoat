@@ -1,5 +1,6 @@
 package com.bandassistant.ui.screens.songs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,7 +35,7 @@ fun SongLibraryScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Song Library") },
+                title = { Text("Song Library", color = MaterialTheme.colorScheme.onSurface) },
                 actions = {
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -71,8 +72,10 @@ fun SongLibraryScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color.Black.copy(alpha = 0.2f),
-                        focusedContainerColor = Color.Black.copy(alpha = 0.3f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
 
@@ -91,7 +94,7 @@ fun SongLibraryScreen(
                         if (s.songs.isEmpty()) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("No songs yet", style = MaterialTheme.typography.titleMedium)
+                                    Text("No songs yet", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "Tap ADD SONG to create your first track",
@@ -114,8 +117,7 @@ fun SongLibraryScreen(
                                         onShareReport = { appViewModel.setlistViewModel.shareSongReport(song.id(), appViewModel.fileHandler) },
                                         onSaveReport = { appViewModel.setlistViewModel.saveSongReport(song.id(), appViewModel.fileHandler) },
                                         onPrintReport = { appViewModel.setlistViewModel.printSongReport(song.id(), appViewModel.fileHandler) },
-                                        onCopyReport = { appViewModel.setlistViewModel.copySongReportToClipboard(song.id(), appViewModel.fileHandler) },
-                                        onExportJson = { /* Future: song-only export if needed */ }
+                                        onCopyReport = { appViewModel.setlistViewModel.copySongReportToClipboard(song.id(), appViewModel.fileHandler) }
                                     )
                                 }
                             }
@@ -137,8 +139,7 @@ private fun SongCard(
     onShareReport: () -> Unit,
     onSaveReport: () -> Unit,
     onPrintReport: () -> Unit,
-    onCopyReport: () -> Unit,
-    onExportJson: () -> Unit
+    onCopyReport: () -> Unit
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showShareMenu by remember { mutableStateOf(false) }
@@ -171,7 +172,10 @@ private fun SongCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = "Song: ${song.title()} by ${song.artist() ?: "Unknown Artist"}. Click to edit, double tap for structure."
             },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
@@ -198,7 +202,7 @@ private fun SongCard(
                             song.title(),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -206,7 +210,7 @@ private fun SongCard(
                             Text(
                                 it,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -292,13 +296,14 @@ private fun SongCard(
 private fun SongChip(label: String) {
     Surface(
         shape = MaterialTheme.shapes.small,
-        color = Color.White.copy(alpha = 0.15f)
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
     ) {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
