@@ -29,6 +29,11 @@ public class VariantService {
         return variantRepository.save(variant);
     }
 
+    public SongVariant saveVariant(SongVariant variant) {
+        requireSongExists(variant.songId());
+        return variantRepository.save(variant);
+    }
+
     public SongVariant updateVariant(SongVariant variant) {
         requireVariantExists(variant.id());
         return variantRepository.update(variant);

@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -40,15 +41,18 @@ import com.bandassistant.util.ChordProcessor
 @Composable
 fun StructureEditorScreen(
     songId: Long,
+    variantId: Long? = null,
     context: ApplicationContext,
     metronomeEngine: MetronomeEngine,
     onBack: () -> Unit
 ) {
-    val viewModel = remember { 
+    val viewModel = remember(songId, variantId) { 
         StructureEditorViewModel(
             context.structureService(), 
             context.songService(), 
+            context.variantService(),
             songId, 
+            variantId,
             metronomeEngine
         ) 
     }
@@ -57,8 +61,6 @@ fun StructureEditorScreen(
     
     var isEditMode by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
-    var draggingItemIndex by remember { mutableStateOf<Int?>(null) }
-    var dragOffset by remember { mutableStateOf(0f) }
 
     var editingSection by remember { mutableStateOf<SongSection?>(null) }
 
@@ -97,45 +99,73 @@ fun StructureEditorScreen(
                     if (state is StructureEditorViewModel.State.Success) {
                         val s = state as StructureEditorViewModel.State.Success
                         
-                        // Кнопки транспонирования
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Transpose Down") } },
+                            state = rememberTooltipState()
+                        ) {
                             IconButton(onClick = { viewModel.transpose(-1) }) {
-                                Icon(Icons.Default.Remove, "Transpose Down", tint = MaterialTheme.colorScheme.onSurface)
+                                Icon(Icons.Default.Remove, null, tint = MaterialTheme.colorScheme.onSurface)
                             }
+                        }
+
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Transpose Up") } },
+                            state = rememberTooltipState()
+                        ) {
                             IconButton(onClick = { viewModel.transpose(1) }) {
-                                Icon(Icons.Default.Add, "Transpose Up", tint = MaterialTheme.colorScheme.onSurface)
+                                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurface)
                             }
                         }
 
                         if (s.transposition != 0) {
-                            Button(
-                                onClick = { viewModel.saveTransposition() },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.padding(horizontal = 8.dp)
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                tooltip = { PlainTooltip { Text("Save new Key to Song") } },
+                                state = rememberTooltipState()
                             ) {
-                                Text("SAVE KEY", fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { viewModel.saveTransposition() }) {
+                                    Icon(Icons.Default.Save, null, tint = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
 
-                        IconButton(onClick = { isEditMode = !isEditMode }) {
-                            Icon(
-                                if (isEditMode) Icons.Default.Visibility else Icons.Default.Edit,
-                                if (isEditMode) "View" else "Edit",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text(if (isEditMode) "Switch to View Mode" else "Switch to Edit Mode") } },
+                            state = rememberTooltipState()
+                        ) {
+                            IconButton(onClick = { isEditMode = !isEditMode }) {
+                                Icon(if (isEditMode) Icons.Default.Visibility else Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
 
-                    IconButton(onClick = { viewModel.togglePlay() }) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) "Stop" else "Play",
-                            tint = if (isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                        )
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(if (isPlaying) "Stop" else "Play Metronome") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { viewModel.togglePlay() }) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = if (isPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                     
-                    TextButton(onClick = viewModel::addSection) {
-                        Text("ADD SECTION", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    if (isEditMode) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Add Section") } },
+                            state = rememberTooltipState()
+                        ) {
+                            IconButton(onClick = viewModel::addSection) {
+                                Icon(Icons.Default.AddCircleOutline, null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -207,13 +237,13 @@ fun StructureEditorScreen(
 
                         is StructureEditorViewModel.State.Success -> {
                             if (s.sections.isEmpty()) {
-                                Text("No sections. Tap ADD SECTION to start.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center))
+                                Text("No sections. Switch to EDIT and tap + to start.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center))
                             } else {
-                                val verseNumbers = mutableMapOf<Long, Int>()
+                                val verseNumbers = mutableMapOf<Int, Int>()
                                 var verseCounter = 1
-                                s.sections.forEach { section ->
+                                s.sections.forEachIndexed { idx, section ->
                                     if (section.type() is SongSection.SectionType.Verse) {
-                                        verseNumbers[section.id()] = verseCounter++
+                                        verseNumbers[idx] = verseCounter++
                                     }
                                 }
 
@@ -222,19 +252,19 @@ fun StructureEditorScreen(
                                     contentPadding = PaddingValues(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    itemsIndexed(s.sections, key = { _, sec -> sec.id() }) { index, section ->
+                                    itemsIndexed(s.sections, key = { index, _ -> index }) { index, section ->
                                         SectionCard(
                                             section = section,
-                                            verseNumber = verseNumbers[section.id()],
+                                            verseNumber = verseNumbers[index],
                                             isEditMode = isEditMode,
                                             transposition = s.transposition,
                                             isFirst = index == 0,
                                             isLast = index == s.sections.size - 1,
-                                            onEdit = { editingSection = section },
-                                            onDuplicate = { viewModel.duplicateSection(section.id()) },
-                                            onMoveUp = { viewModel.moveUp(section.id()) },
-                                            onMoveDown = { viewModel.moveDown(section.id()) },
-                                            onDelete = { viewModel.deleteSection(section.id()) }
+                                            onEdit = { if (isEditMode) editingSection = section },
+                                            onDuplicate = { viewModel.duplicateSection(index) },
+                                            onMoveUp = { viewModel.moveUp(index) },
+                                            onMoveDown = { viewModel.moveDown(index) },
+                                            onDelete = { viewModel.deleteSection(index) }
                                         )
                                     }
                                 }
@@ -269,7 +299,7 @@ private fun SectionCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onEdit),
+            .clickable(enabled = isEditMode, onClick = onEdit),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -297,54 +327,58 @@ private fun SectionCard(
                     Text(section.label(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 }
                 
-                Spacer(Modifier.weight(1f))
-                
-                IconButton(onClick = onDuplicate, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                }
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                if (isEditMode) {
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onDuplicate, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                    }
                 }
             }
             
             Spacer(Modifier.height(12.dp))
             
-            // Содержимое: либо текст, либо аккорды
             val lyrics = section.lyrics() ?: ""
             if (lyrics.isNotBlank()) {
                 val displayText = if (transposition != 0) ChordProcessor.transpose(lyrics, transposition) else lyrics
-                
                 if (isEditMode) {
                     Text(displayText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                 } else {
                     ChordLyricsView(text = displayText)
                 }
-            } else {
-                Text("No lyrics/chords", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))
             }
 
-            Spacer(Modifier.height(12.dp))
-            
-            // Нижняя панель с инфо
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isIncomplete) {
-                    Text("Timing needed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
-                } else {
-                    Text(
-                        text = "${section.measureCount()} bars  •  ${section.tsNumerator()}/${section.tsDenominator()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
+            if (!section.notes().isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Info, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = section.notes()!!, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
-                
-                Spacer(Modifier.weight(1f))
-                
-                IconButton(onClick = onMoveUp, enabled = !isFirst, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = onMoveDown, enabled = !isLast, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(16.dp))
+            }
+
+            if (isEditMode) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isIncomplete) {
+                        Text("Timing needed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                    } else {
+                        Text(
+                            text = "${section.measureCount()} bars  •  ${section.tsNumerator()}/${section.tsDenominator()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onMoveUp, enabled = !isFirst, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Default.ArrowUpward, null, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = onMoveDown, enabled = !isLast, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Default.ArrowDownward, null, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

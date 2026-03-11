@@ -1,5 +1,11 @@
 package com.bandassistant.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record SongSection(
         long id,
         long songId,
@@ -12,10 +18,8 @@ public record SongSection(
         String keyOverride,
         String lyrics,
         String notes
-        // TODO: Integer bpmOverride (for future tempo changes within a song)
 ) {
     public static SongSection create(long songId, SectionType type, String label, int orderIndex) {
-        // Default to 4/4 and 8 bars for a new section
         return new SongSection(0, songId, type, label, orderIndex, 8, 4, 4, null, null, null);
     }
 
@@ -39,16 +43,31 @@ public record SongSection(
         return new SongSection(id, songId, type, label, orderIndex, measureCount, tsNumerator, tsDenominator, keyOverride, lyrics, notes);
     }
 
-    @com.fasterxml.jackson.annotation.JsonProperty("typeKey")
+    @JsonIgnore
     public String getTypeKey() {
         return type.key();
     }
 
-    @com.fasterxml.jackson.annotation.JsonProperty("displayType")
+    @JsonIgnore
     public String getDisplayType() {
         return type.displayName();
     }
 
+    @JsonTypeInfo(
+        use = JsonTypeInfo.Id.NAME,
+        include = JsonTypeInfo.As.PROPERTY,
+        property = "@type"
+    )
+    @JsonSubTypes({
+        @JsonSubTypes.Type(value = SectionType.Intro.class, name = "Intro"),
+        @JsonSubTypes.Type(value = SectionType.Verse.class, name = "Verse"),
+        @JsonSubTypes.Type(value = SectionType.PreChorus.class, name = "PreChorus"),
+        @JsonSubTypes.Type(value = SectionType.Chorus.class, name = "Chorus"),
+        @JsonSubTypes.Type(value = SectionType.Bridge.class, name = "Bridge"),
+        @JsonSubTypes.Type(value = SectionType.Solo.class, name = "Solo"),
+        @JsonSubTypes.Type(value = SectionType.Outro.class, name = "Outro"),
+        @JsonSubTypes.Type(value = SectionType.Custom.class, name = "Custom")
+    })
     public sealed interface SectionType
             permits SectionType.Intro, SectionType.Verse, SectionType.PreChorus,
                     SectionType.Chorus, SectionType.Bridge, SectionType.Solo,
@@ -99,10 +118,10 @@ public record SongSection(
                 case "SOLO"       -> new Solo();
                 case "OUTRO"      -> new Outro();
                 default -> {
-                    if (key.startsWith("CUSTOM:")) {
+                    if (key != null && key.startsWith("CUSTOM:")) {
                         yield new Custom(key.substring(7));
                     }
-                    throw new IllegalArgumentException("Unknown section type key: " + key);
+                    yield new Verse();
                 }
             };
         }

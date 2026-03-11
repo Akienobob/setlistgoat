@@ -15,7 +15,6 @@ public class SongRepository {
         String title = rs.getString("title");
         String artist = rs.getString("artist");
         
-        // Безопасное получение Integer из SQLite
         int bpmVal = rs.getInt("bpm");
         Integer bpm = rs.wasNull() ? null : bpmVal;
         
@@ -40,6 +39,13 @@ public class SongRepository {
         );
     }
 
+    public List<String> findAllUniqueArtists() {
+        return jdbc.query(
+            "SELECT DISTINCT artist FROM songs WHERE artist IS NOT NULL AND artist != '' ORDER BY artist COLLATE NOCASE",
+            rs -> rs.getString("artist")
+        );
+    }
+
     public List<Song> search(String query) {
         var pattern = "%" + query.toLowerCase() + "%";
         return jdbc.query("""
@@ -49,6 +55,21 @@ public class SongRepository {
             """, 
             ROW_MAPPER, 
             pattern, pattern
+        );
+    }
+
+    public Optional<Song> findByTitleAndArtist(String title, String artist) {
+        if (artist == null || artist.isBlank()) {
+            return jdbc.queryOne(
+                "SELECT * FROM songs WHERE LOWER(title) = LOWER(?) AND (artist IS NULL OR artist = '')",
+                ROW_MAPPER,
+                title.trim()
+            );
+        }
+        return jdbc.queryOne(
+            "SELECT * FROM songs WHERE LOWER(title) = LOWER(?) AND LOWER(artist) = LOWER(?)",
+            ROW_MAPPER,
+            title.trim(), artist.trim()
         );
     }
 

@@ -119,4 +119,8 @@ public class SetlistRepository {
     public void deleteItem(long id) {
         jdbc.update("DELETE FROM setlist_items WHERE id = ?", id);
     }
+
+    public void deleteItemsBySongId(long songId) {
+        jdbc.update("DELETE FROM setlist_items WHERE song_id = ?", songId);
+    }
 }

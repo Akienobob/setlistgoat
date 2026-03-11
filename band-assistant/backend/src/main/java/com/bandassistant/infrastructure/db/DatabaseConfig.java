@@ -56,18 +56,20 @@ public class DatabaseConfig {
     public void initSchema(JdbcHelper jdbc) {
         enableForeignKeys(jdbc);
         createSongsTable(jdbc);
-        createSongSectionsTable(jdbc);
+        // Таблица song_sections УДАЛЕНА. Теперь всё в JSON внутри вариантов.
         createSongVariantsTable(jdbc);
         createSetlistsTable(jdbc);
         createSetlistItemsTable(jdbc);
         createSettingsTable(jdbc);
         
-        // Миграция: добавляем колонку item_type если её нет
+        // Миграция для старых баз
         try {
             jdbc.execute("ALTER TABLE setlist_items ADD COLUMN item_type TEXT DEFAULT 'SONG'");
-        } catch (Exception e) {
-            // Колонка уже существует
-        }
+        } catch (Exception e) {}
+
+        try {
+            jdbc.execute("ALTER TABLE song_variants ADD COLUMN structure_json TEXT DEFAULT '[]'");
+        } catch (Exception e) {}
     }
 
     private void enableForeignKeys(JdbcHelper jdbc) {
@@ -89,34 +91,17 @@ public class DatabaseConfig {
             """);
     }
 
-    private void createSongSectionsTable(JdbcHelper jdbc) {
-        jdbc.execute("""
-            CREATE TABLE IF NOT EXISTS song_sections (
-                id                INTEGER PRIMARY KEY AUTOINCREMENT,
-                song_id           INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
-                type_key          TEXT    NOT NULL,
-                label             TEXT    NOT NULL,
-                order_index       INTEGER NOT NULL,
-                measure_count     INTEGER,
-                ts_numerator      INTEGER,
-                ts_denominator    INTEGER,
-                key_override      TEXT,
-                lyrics            TEXT,
-                notes             TEXT
-            )
-            """);
-    }
-
     private void createSongVariantsTable(JdbcHelper jdbc) {
         jdbc.execute("""
             CREATE TABLE IF NOT EXISTS song_variants (
-                id           INTEGER PRIMARY KEY AUTOINCREMENT,
-                song_id      INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
-                name         TEXT    NOT NULL,
-                bpm_override INTEGER,
-                key_override TEXT,
-                notes        TEXT,
-                created_at   INTEGER NOT NULL
+                id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                song_id        INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+                name           TEXT    NOT NULL,
+                bpm_override   INTEGER,
+                key_override   TEXT,
+                notes          TEXT,
+                structure_json TEXT DEFAULT '[]',
+                created_at     INTEGER NOT NULL
             )
             """);
     }

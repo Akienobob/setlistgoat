@@ -27,6 +27,7 @@ import androidx.compose.ui.zIndex
 import com.bandassistant.domain.Setlist
 import com.bandassistant.domain.SetlistItem
 import com.bandassistant.domain.Song
+import com.bandassistant.domain.SongVariant
 import com.bandassistant.ui.utils.PlatformBackHandler
 import com.bandassistant.util.PlatformFileHandler
 import com.bandassistant.viewmodel.AppViewModel
@@ -46,12 +47,10 @@ fun SetlistsScreen(
 
     val isDetailOpen = detailState.setlist != null
 
-    // Обновляем список при каждом заходе на экран
     LaunchedEffect(Unit) {
         viewModel.loadSetlists()
     }
 
-    // Системный Back Handler
     PlatformBackHandler(enabled = isDetailOpen) {
         viewModel.closeDetail()
     }
@@ -67,6 +66,7 @@ fun SetlistsScreen(
             onRemoveItem = viewModel::removeItemFromSetlist,
             onUpdateNotes = viewModel::updateSetlistNotes,
             onUpdateItemNotes = viewModel::updateItemNotes,
+            onUpdateVariant = viewModel::updateItemVariant,
             onDeleteSetlist = {
                 viewModel.deleteSetlist(detailState.setlist?.id() ?: 0)
                 viewModel.closeDetail()
@@ -301,6 +301,7 @@ private fun SetlistDetailScreen(
     onRemoveItem: (Long) -> Unit,
     onUpdateNotes: (String) -> Unit,
     onUpdateItemNotes: (Long, String) -> Unit,
+    onUpdateVariant: (Long, Long?) -> Unit,
     onDeleteSetlist: () -> Unit,
     onMove: (Int, Int) -> Unit,
     onCommitReorder: () -> Unit,
@@ -567,6 +568,7 @@ private fun SetlistDetailScreen(
                         ) {
                             itemsIndexed(state.items, key = { _, item -> item.id() }) { index, item ->
                                 val song = state.availableSongs.find { it.id() == item.songId() }
+                                val variants = state.songVariants[item.songId()] ?: emptyList()
                                 val isDragging = index == draggingItemIndex
                                 
                                 Box(Modifier.animateItem()) {
@@ -583,11 +585,13 @@ private fun SetlistDetailScreen(
                                             position = state.items.take(index).count { it.itemType() == SetlistItem.ItemType.SONG } + 1,
                                             item     = item,
                                             song     = song,
+                                            variants = variants,
                                             isDragging = isDragging,
                                             dragOffset = if (isDragging) dragOffset else 0f,
                                             onRemove = { onRemoveItem(item.id()) },
                                             onClick  = { onSongClick(item.songId()) },
                                             onEditNotes = { editingItemNote = item },
+                                            onVariantSelect = { onUpdateVariant(item.id(), it) },
                                             showNotes = appViewModel.context.settingsService().getBoolean("report.showNotes", true)
                                         )
                                     }
@@ -659,15 +663,23 @@ private fun SetlistItemCard(
     position: Int,
     item: SetlistItem,
     song: Song?,
+    variants: List<SongVariant>,
     isDragging: Boolean = false,
     dragOffset: Float = 0f,
     onRemove: () -> Unit,
     onClick: () -> Unit,
     onEditNotes: () -> Unit,
+    onVariantSelect: (Long?) -> Unit,
     showNotes: Boolean
 ) {
     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
+    var showVariantMenu by remember { mutableStateOf(false) }
     
+    val selectedVariant = variants.find { it.id() == item.variantId() }
+    
+    // Показываем кнопку выбора варианта только если их больше одного (Original + что-то еще)
+    val hasMultipleVariants = variants.size > 1
+
     Card(
         onClick = onClick,
         modifier = Modifier
@@ -716,9 +728,47 @@ private fun SetlistItemCard(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    song?.bpm()?.let { SongChip("$it BPM") }
-                    song?.key()?.let { SongChip(it) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val bpm = selectedVariant?.bpmOverride() ?: song?.bpm()
+                    val key = selectedVariant?.keyOverride() ?: song?.key()
+                    
+                    bpm?.let { SongChip("$it BPM") }
+                    key?.let { SongChip(it) }
+                    
+                    if (hasMultipleVariants) {
+                        Box {
+                            TextButton(
+                                onClick = { showVariantMenu = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
+                                Icon(Icons.Default.Layers, null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = selectedVariant?.name() ?: "Original",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            DropdownMenu(expanded = showVariantMenu, onDismissRequest = { showVariantMenu = false }) {
+                                variants.forEach { v ->
+                                    val isOriginal = v.name().equals("Original", ignoreCase = true)
+                                    DropdownMenuItem(
+                                        text = { 
+                                            Text(
+                                                text = v.name(),
+                                                fontWeight = if (v.id() == item.variantId() || (item.variantId() == null && isOriginal)) FontWeight.Bold else FontWeight.Normal
+                                            ) 
+                                        },
+                                        onClick = { 
+                                            onVariantSelect(if (isOriginal) null else v.id())
+                                            showVariantMenu = false 
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

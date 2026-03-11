@@ -3,6 +3,7 @@ package com.bandassistant.viewmodel
 import com.bandassistant.domain.SongSection
 import com.bandassistant.service.SongService
 import com.bandassistant.service.StructureService
+import com.bandassistant.service.VariantService
 import com.bandassistant.timeline.TimelineBuilder
 import com.bandassistant.metronome.MetronomeEngine
 import com.bandassistant.util.ChordProcessor
@@ -12,7 +13,9 @@ import kotlinx.coroutines.flow.*
 class StructureEditorViewModel(
     private val structureService: StructureService,
     private val songService: SongService,
+    private val variantService: VariantService,
     private val songId: Long,
+    private val variantId: Long? = null,
     private val metronomeEngine: MetronomeEngine
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -20,7 +23,13 @@ class StructureEditorViewModel(
 
     sealed interface State {
         data object Loading : State
-        data class Success(val sections: List<SongSection>, val songTitle: String = "", val bpm: Int = 120, val key: String = "C", val transposition: Int = 0) : State
+        data class Success(
+            val sections: List<SongSection>, 
+            val songTitle: String = "", 
+            val bpm: Int = 120, 
+            val key: String = "", 
+            val transposition: Int = 0
+        ) : State
         data class Error(val message: String) : State
     }
 
@@ -34,23 +43,36 @@ class StructureEditorViewModel(
 
     fun transpose(semitones: Int) {
         val s = _state.value as? State.Success ?: return
+        if (s.key.isBlank()) return // Нельзя транспонировать пустую тональность
         _state.update { s.copy(transposition = s.transposition + semitones) }
     }
 
     fun saveTransposition() {
         val s = _state.value as? State.Success ?: return
-        if (s.transposition == 0) return
+        if (s.transposition == 0 || s.key.isBlank()) return
         
         scope.launch {
             runCatching {
+                // 1. Обновляем аккорды во всех секциях
                 val updatedSections = s.sections.map {
                     it.withLyrics(ChordProcessor.transpose(it.lyrics() ?: "", s.transposition))
                 }
-                updatedSections.forEach { structureService.updateSection(it) }
+                updatedSections.forEach { structureService.updateSection(songId, variantId, it) }
                 
-                val newKey = ChordProcessor.transpose(s.key, s.transposition)
-                val song = songService.getSongById(songId).withKey(newKey)
-                songService.updateSong(song)
+                // 2. Транспонируем саму ноту тональности
+                val newKey = ChordProcessor.transposeNote(s.key, s.transposition)
+                
+                // 3. Обновляем тональность в метаданных
+                if (variantId != null && variantId > 0) {
+                    val variants = variantService.getVariantsForSong(songId)
+                    val currentVariant = variants.find { it.id() == variantId }
+                    if (currentVariant != null) {
+                        variantService.updateVariant(currentVariant.withKeyOverride(newKey))
+                    }
+                } else {
+                    val song = songService.getSongById(songId).withKey(newKey)
+                    songService.updateSong(song)
+                }
 
                 load(resetTransposition = true)
             }.onFailure { setError(it) }
@@ -82,55 +104,72 @@ class StructureEditorViewModel(
         }
 
         scope.launch {
-            runCatching { structureService.addSection(songId, nextType, nextType.displayName()) }
+            runCatching { structureService.addSection(songId, variantId, nextType, nextType.displayName()) }
                 .onSuccess { load() }
                 .onFailure { setError(it) }
         }
     }
 
-    fun duplicateSection(sectionId: Long) {
+    fun duplicateSection(index: Int) {
         scope.launch {
-            runCatching { structureService.duplicateSection(sectionId) }
+            runCatching { structureService.duplicateSection(songId, variantId, index) }
                 .onSuccess { load() }
                 .onFailure { setError(it) }
         }
     }
 
-    fun deleteSection(sectionId: Long) {
+    fun deleteSection(index: Int) {
         scope.launch {
-            runCatching { structureService.deleteSection(sectionId) }
+            runCatching { structureService.deleteSection(songId, variantId, index) }
                 .onSuccess { load() }
                 .onFailure { setError(it) }
         }
     }
 
     fun updateSection(section: SongSection) {
+        val currentTransposition = (_state.value as? State.Success)?.transposition ?: 0
+        
         scope.launch {
-            runCatching { structureService.updateSection(section) }
+            runCatching {
+                val sectionToSave = if (currentTransposition != 0) {
+                    section.withLyrics(ChordProcessor.transpose(section.lyrics() ?: "", -currentTransposition))
+                } else {
+                    section
+                }
+                structureService.updateSection(songId, variantId, sectionToSave) 
+            }
                 .onSuccess { load() }
                 .onFailure { setError(it) }
         }
     }
 
-    fun moveUp(sectionId: Long) {
+    fun moveUp(index: Int) {
         val sections = (_state.value as? State.Success)?.sections ?: return
-        val idx = sections.indexOfFirst { it.id() == sectionId }
-        if (idx <= 0) return
-        val reordered = sections.toMutableList().also { it.add(idx - 1, it.removeAt(idx)) }
-        reorder(reordered.map { it.id() })
+        if (index <= 0) return
+        
+        val newOrder = (0 until sections.size).toMutableList()
+        val temp = newOrder[index]
+        newOrder[index] = newOrder[index - 1]
+        newOrder[index - 1] = temp
+        
+        reorder(newOrder)
     }
 
-    fun moveDown(sectionId: Long) {
+    fun moveDown(index: Int) {
         val sections = (_state.value as? State.Success)?.sections ?: return
-        val idx = sections.indexOfFirst { it.id() == sectionId }
-        if (idx == -1 || idx >= sections.size - 1) return
-        val reordered = sections.toMutableList().also { it.add(idx + 1, it.removeAt(idx)) }
-        reorder(reordered.map { it.id() })
+        if (index < 0 || index >= sections.size - 1) return
+        
+        val newOrder = (0 until sections.size).toMutableList()
+        val temp = newOrder[index]
+        newOrder[index] = newOrder[index + 1]
+        newOrder[index + 1] = temp
+        
+        reorder(newOrder)
     }
 
-    private fun reorder(orderedIds: List<Long>) {
+    private fun reorder(newOrder: List<Int>) {
         scope.launch {
-            runCatching { structureService.reorderSections(songId, orderedIds) }
+            runCatching { structureService.reorderSections(songId, variantId, newOrder) }
                 .onSuccess { load() }
                 .onFailure { setError(it) }
         }
@@ -140,19 +179,26 @@ class StructureEditorViewModel(
         scope.launch {
             runCatching {
                 val song = songService.getSongById(songId)
-                val sections = structureService.getSectionsForSong(songId)
-                // Возвращаем объект с данными, чтобы не ограничиваться Triple
-                object {
-                    val sections = sections
-                    val title = song.title()
-                    val bpm = song.bpm() ?: 120
-                    val key = song.key() ?: "C"
+                val sections = structureService.getSections(songId, variantId)
+                
+                val title = song.title()
+                
+                val (bpm, key) = if (variantId != null && variantId > 0) {
+                    val variants = variantService.getVariantsForSong(songId)
+                    val variant = variants.find { it.id() == variantId }
+                    if (variant != null) {
+                        Pair(variant.effectiveBpm(song) ?: 120, variant.effectiveKey(song) ?: "")
+                    } else {
+                        Pair(song.bpm() ?: 120, song.key() ?: "")
+                    }
+                } else {
+                    Pair(song.bpm() ?: 120, song.key() ?: "")
                 }
+                
+                val currentTransposition = if (resetTransposition) 0 else (_state.value as? State.Success)?.transposition ?: 0
+                State.Success(sections, title, bpm, key, currentTransposition)
             }
-                .onSuccess { data -> 
-                    val transposition = if (resetTransposition) 0 else (_state.value as? State.Success)?.transposition ?: 0
-                    _state.value = State.Success(data.sections, data.title, data.bpm, data.key, transposition)
-                }
+                .onSuccess { newState -> _state.value = newState }
                 .onFailure { setError(it) }
         }
     }

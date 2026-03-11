@@ -1,6 +1,8 @@
 package com.bandassistant.ui.screens.songs
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,10 +17,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bandassistant.domain.Song
+import com.bandassistant.domain.SongVariant
 import com.bandassistant.util.PlatformFileHandler
 import com.bandassistant.viewmodel.AppViewModel
 import com.bandassistant.viewmodel.SongLibraryViewModel
@@ -37,22 +42,11 @@ fun SongLibraryScreen(
             TopAppBar(
                 title = { Text("Song Library", color = MaterialTheme.colorScheme.onSurface) },
                 actions = {
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Create a new song entry") } },
-                        state = rememberTooltipState()
+                    TextButton(
+                        onClick = { appViewModel.navigate(AppViewModel.Screen.SongEditor(0)) },
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     ) {
-                        TextButton(
-                            onClick = { appViewModel.navigate(AppViewModel.Screen.SongEditor(0)) },
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        ) {
-                            Text(
-                                "ADD SONG",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        Text("ADD SONG", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -67,57 +61,38 @@ fun SongLibraryScreen(
                     value = searchQuery,
                     onValueChange = viewModel::onSearchQueryChanged,
                     placeholder = { Text("Search songs or artists…") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                    )
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true
                 )
 
                 when (val s = state) {
                     is SongLibraryViewModel.State.Loading ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 
                     is SongLibraryViewModel.State.Error ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Error: ${s.message}", color = MaterialTheme.colorScheme.error)
-                        }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Error: ${s.message}", color = MaterialTheme.colorScheme.error) }
 
                     is SongLibraryViewModel.State.Success -> {
-                        if (s.songs.isEmpty()) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("No songs yet", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        "Tap ADD SONG to create your first track",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                        if (s.items.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No songs yet") }
                         } else {
                             LazyColumn(
                                 contentPadding = PaddingValues(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                items(s.songs, key = { it.id() }) { song ->
-                                    SongCard(
-                                        song = song,
-                                        onEdit = { appViewModel.navigate(AppViewModel.Screen.SongEditor(song.id())) },
-                                        onStructure = { appViewModel.navigate(AppViewModel.Screen.StructureEditor(song.id())) },
-                                        onDelete = { viewModel.deleteSong(song.id()) },
-                                        onShareReport = { appViewModel.setlistViewModel.shareSongReport(song.id(), appViewModel.fileHandler) },
-                                        onSaveReport = { appViewModel.setlistViewModel.saveSongReport(song.id(), appViewModel.fileHandler) },
-                                        onPrintReport = { appViewModel.setlistViewModel.printSongReport(song.id(), appViewModel.fileHandler) },
-                                        onCopyReport = { appViewModel.setlistViewModel.copySongReportToClipboard(song.id(), appViewModel.fileHandler) }
+                                items(s.items, key = { it.song.id() }) { item ->
+                                    SongItem(
+                                        item = item,
+                                        onToggleExpanded = { viewModel.toggleExpanded(item.song.id()) },
+                                        onEdit = { appViewModel.navigate(AppViewModel.Screen.SongEditor(item.song.id())) },
+                                        onStructure = { variantId -> 
+                                            appViewModel.navigate(AppViewModel.Screen.StructureEditor(item.song.id(), variantId)) 
+                                        },
+                                        onDelete = { viewModel.deleteSong(item.song.id()) },
+                                        onShareReport = { appViewModel.setlistViewModel.shareSongReport(item.song.id(), appViewModel.fileHandler) },
+                                        onSaveReport = { appViewModel.setlistViewModel.saveSongReport(item.song.id(), appViewModel.fileHandler) },
+                                        onPrintReport = { appViewModel.setlistViewModel.printSongReport(item.song.id(), appViewModel.fileHandler) },
+                                        onCopyReport = { appViewModel.setlistViewModel.copySongReportToClipboard(item.song.id(), appViewModel.fileHandler) }
                                     )
                                 }
                             }
@@ -131,16 +106,20 @@ fun SongLibraryScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SongCard(
-    song: Song,
+private fun SongItem(
+    item: SongLibraryViewModel.SongWithVariants,
+    onToggleExpanded: () -> Unit,
     onEdit: () -> Unit,
-    onStructure: () -> Unit,
+    onStructure: (Long?) -> Unit,
     onDelete: () -> Unit,
     onShareReport: () -> Unit,
     onSaveReport: () -> Unit,
     onPrintReport: () -> Unit,
     onCopyReport: () -> Unit
 ) {
+    val song = item.song
+    val showLayersIcon = item.variants.size > 1 || (item.variants.size == 1 && item.variants[0].name() != "Original")
+    
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showShareMenu by remember { mutableStateOf(false) }
 
@@ -148,146 +127,151 @@ private fun SongCard(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("Delete Song") },
-            text = { Text("Delete \"${song.title()}\"? This cannot be undone.") },
+            text = { Text("Delete \"${song.title()}\"? All variants will also be removed.") },
             confirmButton = {
                 TextButton(onClick = { showDeleteDialog = false; onDelete() }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
         )
     }
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { onEdit() },
-                    onDoubleTap = { onStructure() }
-                )
-            }
-            .semantics(mergeDescendants = true) {
-                contentDescription = "Song: ${song.title()} by ${song.artist() ?: "Unknown Artist"}. Click to edit, double tap for structure."
-            },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
+    Column {
+        Card(
             modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth()
+                .pointerInput(song.id()) {
+                    detectTapGestures(
+                        onTap = { onEdit() },
+                        onDoubleTap = { onStructure(null) }
+                    )
+                },
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Box(modifier = Modifier.weight(1f)) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { 
-                        PlainTooltip { 
-                            Column {
-                                Text(song.title(), fontWeight = FontWeight.Bold)
-                                Text("Click to edit • Double-click for structure", style = MaterialTheme.typography.bodySmall)
-                            }
-                        } 
-                    },
-                    state = rememberTooltipState()
-                ) {
-                    Column {
-                        Text(
-                            song.title(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        song.artist()?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(song.title(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (showLayersIcon) {
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                Icons.Default.Layers, 
+                                "Variants", 
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clickable { onToggleExpanded() }, 
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(top = 8.dp)
+                    }
+                    song.artist()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)) }
+                    
+                    Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        song.bpm()?.let { SongChip("$it BPM") }
+                        song.key()?.let { SongChip(it) }
+                    }
+
+                    if (!song.notes().isNullOrBlank()) {
+                        Text(
+                            text = song.notes()!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+
+                Row {
+                    Box {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text("Share or Export") } },
+                            state = rememberTooltipState()
                         ) {
-                            song.bpm()?.let { SongChip("${it} BPM") }
-                            song.key()?.let { SongChip(it) }
+                            IconButton(onClick = { showShareMenu = true }) {
+                                Icon(Icons.Default.Share, "Share", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        DropdownMenu(expanded = showShareMenu, onDismissRequest = { showShareMenu = false }) {
+                            DropdownMenuItem(text = { Text("📋 Copy Report") }, onClick = { onCopyReport(); showShareMenu = false })
+                            DropdownMenuItem(text = { Text("📤 Share Report File") }, onClick = { onShareReport(); showShareMenu = false })
+                            DropdownMenuItem(text = { Text("🖨️ Print / Save PDF") }, onClick = { onPrintReport(); showShareMenu = false })
+                            DropdownMenuItem(text = { Text("💾 Save Report to Disk") }, onClick = { onSaveReport(); showShareMenu = false })
+                        }
+                    }
+                    
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Structure & Cues") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { onStructure(null) }) {
+                            Icon(Icons.Default.Notes, "Structure", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Edit Song & Variants") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = onEdit) { 
+                            Icon(Icons.Default.Edit, "Edit", tint = MaterialTheme.colorScheme.primary) 
+                        }
+                    }
+
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("Delete Song") } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { showDeleteDialog = true }) { 
+                            Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f)) 
                         }
                     }
                 }
             }
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box {
-                    IconButton(onClick = { showShareMenu = true }) {
-                        Icon(Icons.Default.Share, "Share", tint = MaterialTheme.colorScheme.primary)
-                    }
-                    DropdownMenu(
-                        expanded = showShareMenu,
-                        onDismissRequest = { showShareMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("📋 Copy Report") },
-                            onClick = { onCopyReport(); showShareMenu = false },
-                            leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("📤 Share Report File") },
-                            onClick = { onShareReport(); showShareMenu = false },
-                            leadingIcon = { Icon(Icons.Default.Share, null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("🖨️ Print / Save PDF") },
-                            onClick = { onPrintReport(); showShareMenu = false },
-                            leadingIcon = { Icon(Icons.Default.Print, null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("💾 Save Report to Disk") },
-                            onClick = { onSaveReport(); showShareMenu = false },
-                            leadingIcon = { Icon(Icons.Default.Save, null) }
-                        )
-                    }
-                }
-
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Song Structure & Cues") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = onStructure) {
-                        Icon(Icons.Default.Info, "View structure", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Edit basic info") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, "Edit song", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Remove from library") } },
-                    state = rememberTooltipState()
-                ) {
-                    IconButton(onClick = { showDeleteDialog = true }) {
-                        Icon(Icons.Default.Delete, "Delete song", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f))
-                    }
+        AnimatedVisibility(visible = item.isExpanded && showLayersIcon) {
+            Column(modifier = Modifier.padding(start = 32.dp, top = 4.dp, end = 16.dp)) {
+                item.variants.forEach { variant ->
+                    VariantRow(
+                        variant = variant,
+                        onClick = { onStructure(variant.id()) }
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun VariantRow(variant: SongVariant, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable { onClick() },
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.SubdirectoryArrowRight, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            Spacer(Modifier.width(8.dp))
+            Text(variant.name(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            
+            if (variant.bpmOverride() != null) SongChip("${variant.bpmOverride()} BPM")
+            Spacer(Modifier.width(4.dp))
+            if (variant.keyOverride() != null) SongChip(variant.keyOverride()!!)
         }
     }
 }
@@ -296,14 +280,8 @@ private fun SongCard(
 private fun SongChip(label: String) {
     Surface(
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Text(label, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
     }
 }

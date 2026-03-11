@@ -26,7 +26,8 @@ class SongTest {
 
     @Test
     void create_withBpmTooHigh_throws() {
-        assertThrows(IllegalArgumentException.class, () -> Song.create("Title", null, 400, null, null));
+        // Updated to 1001 to match internal limit for subdivisions
+        assertThrows(IllegalArgumentException.class, () -> Song.create("Title", null, 1001, null, null));
     }
 
     @Test

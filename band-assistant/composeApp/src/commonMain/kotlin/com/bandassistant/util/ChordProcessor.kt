@@ -20,6 +20,14 @@ object ChordProcessor {
         }
     }
 
+    /**
+     * Транспонирует одиночную ноту (например, тональность "C#").
+     */
+    fun transposeNote(note: String, semitones: Int): String {
+        if (semitones == 0 || note.isBlank()) return note
+        return transposeChordPart(note.trim(), semitones)
+    }
+
     private fun transposeChord(chord: String, semitones: Int): String {
         if (chord.contains("/")) {
             val parts = chord.split("/")
@@ -51,7 +59,8 @@ object ChordProcessor {
         var newIndex = (index + semitones) % 12
         if (newIndex < 0) newIndex += 12
         
-        var newNote = if (semitones < 0 && newIndex in listOf(1, 3, 6, 8, 10)) {
+        val useFlat = semitones < 0 || notePart.contains("b")
+        var newNote = if (useFlat && newIndex in listOf(1, 3, 6, 8, 10)) {
             NOTES_FLAT[newIndex]
         } else {
             NOTES_SHARP[newIndex]

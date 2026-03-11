@@ -1,103 +1,155 @@
 package com.bandassistant.service;
 
 import com.bandassistant.domain.SongSection;
-import com.bandassistant.repository.SectionRepository;
+import com.bandassistant.domain.SongVariant;
 import com.bandassistant.repository.SongRepository;
+import com.bandassistant.repository.VariantRepository;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.stream.IntStream;
 
+/**
+ * Service for managing song musical structure (sections, measures, cues).
+ * Optimized for JSON storage within SongVariants.
+ */
 public class StructureService {
 
-    private final SectionRepository sectionRepository;
+    private final VariantRepository variantRepository;
     private final SongRepository songRepository;
+    private final ObjectMapper objectMapper;
 
-    public StructureService(SectionRepository sectionRepository, SongRepository songRepository) {
-        this.sectionRepository = sectionRepository;
+    public StructureService(VariantRepository variantRepository, SongRepository songRepository) {
+        this.variantRepository = variantRepository;
         this.songRepository = songRepository;
-    }
-
-    public List<SongSection> getSectionsForSong(long songId) {
-        requireSongExists(songId);
-        return sectionRepository.findBySongId(songId);
-    }
-
-    public SongSection addSection(long songId, SongSection.SectionType type, String label) {
-        requireSongExists(songId);
-        var existing = sectionRepository.findBySongId(songId);
-        int nextIndex = existing.size();
-        var section = SongSection.create(songId, type, label, nextIndex);
-        return sectionRepository.save(section);
-    }
-
-    public SongSection addSection(long songId, SongSection.SectionType type, String label, Integer measureCount, Integer tsNumerator, Integer tsDenominator) {
-        requireSongExists(songId);
-        var existing = sectionRepository.findBySongId(songId);
-        int nextIndex = existing.size();
-        var section = new SongSection(0, songId, type, label, nextIndex, measureCount, tsNumerator, tsDenominator, null, null, null);
-        return sectionRepository.save(section);
+        this.objectMapper = new ObjectMapper();
     }
 
     /**
-     * Создает копию существующей секции и вставляет её сразу после оригинала.
+     * Возвращает секции для конкретного варианта или для "Original", если variantId не указан.
      */
-    public SongSection duplicateSection(long sectionId) {
-        var original = requireSectionExists(sectionId);
-        var sections = sectionRepository.findBySongId(original.songId());
-        
-        // Создаем копию с новым ID (0) и тем же содержимым
-        var copy = new SongSection(
-            0, original.songId(), original.type(), 
-            original.label() + " (copy)", 
-            original.orderIndex() + 1,
-            original.measureCount(), original.tsNumerator(), original.tsDenominator(),
-            original.keyOverride(), original.lyrics(), original.notes()
-        );
-
-        // Сохраняем и переиндексируем остальные, чтобы вставить копию в нужное место
-        var savedCopy = sectionRepository.save(copy);
-        reindexSections(original.songId());
-        return savedCopy;
+    public List<SongSection> getSections(long songId, Long variantId) {
+        var variant = (variantId != null && variantId > 0) 
+            ? variantRepository.findById(variantId).orElseGet(() -> findDefaultVariant(songId))
+            : findDefaultVariant(songId);
+        return parseJson(variant.structureJson());
     }
 
-    public SongSection updateSection(SongSection section) {
-        requireSectionExists(section.id());
-        return sectionRepository.update(section);
+    public void addSection(long songId, Long variantId, SongSection.SectionType type, String label) {
+        modifyStructure(songId, variantId, sections -> {
+            sections.add(SongSection.create(songId, type, label, sections.size()));
+        });
     }
 
-    public void deleteSection(long sectionId) {
-        var section = requireSectionExists(sectionId);
-        sectionRepository.delete(sectionId);
-        reindexSections(section.songId());
+    public void addSection(long songId, Long variantId, SongSection.SectionType type, String label, Integer measureCount, Integer tsNumerator, Integer tsDenominator) {
+        modifyStructure(songId, variantId, sections -> {
+            sections.add(new SongSection(0, songId, type, label, sections.size(), measureCount, tsNumerator, tsDenominator, null, null, null));
+        });
     }
 
-    public List<SongSection> reorderSections(long songId, List<Long> orderedIds) {
-        requireSongExists(songId);
-        var sections = sectionRepository.findBySongId(songId);
-        var reordered = orderedIds.stream()
-            .map(id -> sections.stream()
-                .filter(s -> s.id() == id)
+    public void updateSection(long songId, Long variantId, SongSection section) {
+        modifyStructure(songId, variantId, sections -> {
+            IntStream.range(0, sections.size())
+                .filter(i -> sections.get(i).orderIndex() == section.orderIndex())
                 .findFirst()
-                .orElseThrow(() -> new NoSuchElementException("Section not found: " + id)))
-            .toList();
-        sectionRepository.reorder(songId, reordered);
-        return sectionRepository.findBySongId(songId);
+                .ifPresent(i -> sections.set(i, section));
+        });
     }
 
-    private void requireSongExists(long songId) {
-        songRepository.findById(songId)
-            .orElseThrow(() -> new NoSuchElementException("Song not found: " + songId));
-    }
-
-    private SongSection requireSectionExists(long sectionId) {
-        return sectionRepository.findById(sectionId)
-            .orElseThrow(() -> new NoSuchElementException("Section not found: " + sectionId));
-    }
-
-    private void reindexSections(long songId) {
-        var sections = sectionRepository.findBySongId(songId);
-        for (int i = 0; i < sections.size(); i++) {
-            sectionRepository.update(sections.get(i).withOrderIndex(i));
+    public void overwriteStructure(long songId, Long variantId, List<SongSection> newSections) {
+        var variant = (variantId != null && variantId > 0)
+            ? variantRepository.findById(variantId).orElseGet(() -> findDefaultVariant(songId))
+            : findDefaultVariant(songId);
+            
+        // Переиндексируем перед сохранением
+        List<SongSection> reindexed = new ArrayList<>();
+        for (int i = 0; i < newSections.size(); i++) {
+            reindexed.add(newSections.get(i).withOrderIndex(i));
         }
+        saveSectionsToVariant(variant, reindexed);
+    }
+
+    public void duplicateSection(long songId, Long variantId, int orderIndex) {
+        modifyStructure(songId, variantId, sections -> {
+            if (orderIndex >= 0 && orderIndex < sections.size()) {
+                var original = sections.get(orderIndex);
+                var copy = new SongSection(
+                    0, original.songId(), original.type(), 
+                    original.label() + " (copy)", 
+                    original.orderIndex() + 1,
+                    original.measureCount(), original.tsNumerator(), original.tsDenominator(),
+                    original.keyOverride(), original.lyrics(), original.notes()
+                );
+                sections.add(orderIndex + 1, copy);
+                reindex(sections);
+            }
+        });
+    }
+
+    public void deleteSection(long songId, Long variantId, int orderIndex) {
+        modifyStructure(songId, variantId, sections -> {
+            if (orderIndex >= 0 && orderIndex < sections.size()) {
+                sections.remove(orderIndex);
+                reindex(sections);
+            }
+        });
+    }
+
+    public void reorderSections(long songId, Long variantId, List<Integer> newOrder) {
+        modifyStructure(songId, variantId, sections -> {
+            List<SongSection> original = new ArrayList<>(sections);
+            sections.clear();
+            newOrder.stream()
+                .map(original::get)
+                .forEach(sections::add);
+            reindex(sections);
+        });
+    }
+
+    private void modifyStructure(long songId, Long variantId, java.util.function.Consumer<List<SongSection>> action) {
+        var variant = (variantId != null && variantId > 0)
+            ? variantRepository.findById(variantId).orElseGet(() -> findDefaultVariant(songId))
+            : findDefaultVariant(songId);
+            
+        var sections = parseJson(variant.structureJson());
+        action.accept(sections);
+        saveSectionsToVariant(variant, sections);
+    }
+
+    private SongVariant findDefaultVariant(long songId) {
+        return variantRepository.findBySongId(songId).stream()
+                .filter(v -> v.name().equalsIgnoreCase("Original"))
+                .findFirst()
+                .orElseGet(() -> {
+                    var variants = variantRepository.findBySongId(songId);
+                    if (!variants.isEmpty()) return variants.get(0);
+                    return variantRepository.save(SongVariant.create(songId, "Original").withStructure("[]"));
+                });
+    }
+
+    private List<SongSection> parseJson(String json) {
+        if (json == null || json.isBlank() || json.equals("null")) return new ArrayList<>();
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<SongSection>>() {});
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
+
+    private void saveSectionsToVariant(SongVariant variant, List<SongSection> sections) {
+        try {
+            String json = objectMapper.writeValueAsString(sections);
+            variantRepository.update(variant.withStructure(json));
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to serialize song structure", e);
+        }
+    }
+
+    private void reindex(List<SongSection> sections) {
+        IntStream.range(0, sections.size())
+            .forEach(i -> sections.set(i, sections.get(i).withOrderIndex(i)));
     }
 }

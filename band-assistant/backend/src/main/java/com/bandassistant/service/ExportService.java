@@ -79,7 +79,8 @@ public class ExportService {
 
     private SongExport createSongExport(long songId) {
         var song = songService.getSongById(songId);
-        var sections = structureService.getSectionsForSong(songId);
+        // После перехода на JSON используем новый метод getSections
+        var sections = structureService.getSections(songId, null);
         var variants = variantService.getVariantsForSong(songId);
         return new SongExport(song, sections, variants);
     }
@@ -157,9 +158,10 @@ public class ExportService {
             songToUse = songService.createSong(
                 se.song().title(), se.song().artist(), se.song().bpm(), se.song().key(), se.song().notes()
             );
+            // Импорт структуры в основной вариант
             for (SongSection section : se.sections()) {
                 structureService.addSection(
-                    songToUse.id(), section.type(), section.label(), 
+                    songToUse.id(), null, section.type(), section.label(), 
                     section.measureCount(), section.tsNumerator(), section.tsDenominator()
                 );
             }
@@ -167,7 +169,6 @@ public class ExportService {
         songId = songToUse.id();
 
         Map<Long, Long> vMap = new HashMap<>();
-        // Импортируем варианты, если их нет
         if (se.variants() != null) {
             var currentVariants = variantService.getVariantsForSong(songId);
             for (var v : se.variants()) {
@@ -175,8 +176,13 @@ public class ExportService {
                 if (existingV.isPresent()) {
                     vMap.put(v.id(), existingV.get().id());
                 } else {
+                    // Создаем вариант с уже готовой структурой (если она есть)
                     var newV = variantService.createVariant(songId, v.name());
-                    variantService.updateVariant(newV.withBpmOverride(v.bpmOverride()).withKeyOverride(v.keyOverride()).withNotes(v.notes()));
+                    variantService.updateVariant(newV
+                        .withBpmOverride(v.bpmOverride())
+                        .withKeyOverride(v.keyOverride())
+                        .withNotes(v.notes())
+                        .withStructure(v.structureJson()));
                     vMap.put(v.id(), newV.id());
                 }
             }
@@ -194,7 +200,10 @@ public class ExportService {
                 Long newSongId = songIdMap.get(item.songId());
                 if (newSongId != null) {
                     Long newVariantId = item.variantId() != null ? variantIdMap.get(item.variantId()) : null;
-                    setlistService.addSongToSetlist(savedSetlist.id(), newSongId, newVariantId);
+                    var newItem = setlistService.addSongToSetlist(savedSetlist.id(), newSongId, newVariantId);
+                    if (item.performanceNotes() != null || item.transitionSeconds() != null) {
+                        setlistService.updateItem(newItem.withNotes(item.performanceNotes()).withTransition(item.transitionSeconds()));
+                    }
                 }
             } else if (item.itemType() == SetlistItem.ItemType.HEADER) {
                 setlistService.addLabelToSetlist(savedSetlist.id(), item.performanceNotes());

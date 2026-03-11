@@ -130,12 +130,16 @@ private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Scre
                         SongEditorScreen(
                             songId = s.songId.takeIf { it > 0 },
                             appViewModel = appViewModel,
-                            onBack = appViewModel::navigateBack
+                            onBack = appViewModel::navigateBack,
+                            onNavigateToStructure = { id ->
+                                appViewModel.navigate(AppViewModel.Screen.StructureEditor(id))
+                            }
                         )
 
                     is AppViewModel.Screen.StructureEditor ->
                         StructureEditorScreen(
                             songId = s.songId,
+                            variantId = s.variantId,
                             context = appViewModel.context,
                             metronomeEngine = appViewModel.metronomeEngine,
                             onBack = appViewModel::navigateBack
@@ -174,7 +178,7 @@ private fun SplashScreen(onFinished: () -> Unit) {
             painter = painterResource(Res.drawable.bg_splash), 
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Fit, // Используем Fit, чтобы избежать обрезки
+            contentScale = ContentScale.Fit,
             alignment = Alignment.Center
         )
         

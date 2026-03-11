@@ -3,6 +3,8 @@ package com.bandassistant.viewmodel
 import com.bandassistant.domain.Setlist
 import com.bandassistant.domain.SetlistItem
 import com.bandassistant.domain.Song
+import com.bandassistant.domain.SongSection
+import com.bandassistant.domain.SongVariant
 import com.bandassistant.report.ReportConfig
 import com.bandassistant.report.ReportGenerator
 import com.bandassistant.service.SetlistService
@@ -38,6 +40,7 @@ class SetlistViewModel(
         val setlist: Setlist? = null,
         val items: List<SetlistItem> = emptyList(),
         val availableSongs: List<Song> = emptyList(),
+        val songVariants: Map<Long, List<SongVariant>> = emptyMap(),
         val totalDurationSeconds: Long = 0,
         val isLoading: Boolean = false,
         val error: String? = null
@@ -72,9 +75,17 @@ class SetlistViewModel(
                 val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
                 val allSongs = songService.getAllSongs()
                 
+                val variantsMap = mutableMapOf<Long, List<SongVariant>>()
+                items.forEach { item ->
+                    if (item.itemType() == SetlistItem.ItemType.SONG) {
+                        val variants = runCatching { variantService.getVariantsForSong(item.songId()) }.getOrDefault(emptyList())
+                        variantsMap[item.songId()] = variants
+                    }
+                }
+                
                 val totalSec = calculateTotalTime(items, allSongs)
                 
-                SetlistDetailState(setlist, items, allSongs, totalSec, false)
+                SetlistDetailState(setlist, items, allSongs, variantsMap, totalSec, false)
             }
                 .onSuccess { state -> _detailState.value = state }
                 .onFailure { e -> 
@@ -90,12 +101,18 @@ class SetlistViewModel(
             
             val song = allSongs.find { it.id() == item.songId() }
             if (song != null) {
-                val variant = item.variantId()?.let { 
-                    runCatching { variantService.getVariantsForSong(song.id()).find { v -> v.id() == it } }.getOrNull()
+                // Пытаемся получить структуру из варианта или оригинала
+                val variantId = item.variantId()?.takeIf { it > 0 }
+                val sections = runCatching<List<SongSection>> {
+                    structureService.getSections(song.id(), variantId) 
+                }.getOrDefault(emptyList())
+                
+                val variant = variantId?.let { vid ->
+                    runCatching { variantService.getVariantsForSong(song.id()).find { it.id() == vid } }.getOrNull()
                 }
                 
                 val bpm = variant?.bpmOverride()?.toDouble() ?: song.bpm()?.toDouble() ?: 120.0
-                val sections = structureService.getSectionsForSong(song.id())
+                
                 totalSec += sections.sumOf { s ->
                     val bars = s.measureCount() ?: 0
                     val num = s.tsNumerator() ?: 4
@@ -132,6 +149,24 @@ class SetlistViewModel(
         }
     }
 
+    fun updateItemVariant(itemId: Long, variantId: Long?) {
+        val items = _detailState.value.items.toMutableList()
+        val index = items.indexOfFirst { it.id() == itemId }
+        if (index != -1) {
+            val updatedItem = items[index].withVariant(variantId)
+            items[index] = updatedItem
+            
+            scope.launch {
+                runCatching { 
+                    setlistService.updateItem(updatedItem)
+                    val allSongs = songService.getAllSongs()
+                    val totalSec = calculateTotalTime(items, allSongs)
+                    _detailState.update { it.copy(items = items, totalDurationSeconds = totalSec) }
+                }
+            }
+        }
+    }
+
     fun updateSetlistNotes(notes: String) {
         val current = _detailState.value.setlist ?: return
         scope.launch {
@@ -164,9 +199,6 @@ class SetlistViewModel(
         }
     }
 
-    /**
-     * Создает новую песню и сразу добавляет её в текущий сетлист.
-     */
     fun createAndAddSong(title: String) {
         val current = _detailState.value.setlist ?: return
         scope.launch {
@@ -329,7 +361,7 @@ class SetlistViewModel(
     fun shareSongReport(songId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val song = songService.getSongById(songId)
-            val sections = structureService.getSectionsForSong(songId)
+            val sections = structureService.getSections(songId, null)
             val html = ReportGenerator.generateSongHtml(song, sections, getCurrentDateString(), getReportConfig())
             val fileName = "Song_Report_${song.title().replace(" ", "_")}_${getCurrentDateString()}.html"
             fileHandler.shareFile(fileName, html, "text/html")
@@ -339,7 +371,7 @@ class SetlistViewModel(
     fun saveSongReport(songId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val song = songService.getSongById(songId)
-            val sections = structureService.getSectionsForSong(songId)
+            val sections = structureService.getSections(songId, null)
             val html = ReportGenerator.generateSongHtml(song, sections, getCurrentDateString(), getReportConfig())
             val fileName = "Song_Report_${song.title().replace(" ", "_")}_${getCurrentDateString()}.html"
             fileHandler.saveFile(fileName, html, "text/html")
@@ -349,7 +381,7 @@ class SetlistViewModel(
     fun printSongReport(songId: Long, fileHandler: PlatformFileHandler) {
         scope.launch {
             val song = songService.getSongById(songId)
-            val sections = structureService.getSectionsForSong(songId)
+            val sections = structureService.getSections(songId, null)
             val html = ReportGenerator.generateSongHtml(song, sections, getCurrentDateString(), getReportConfig())
             fileHandler.printText(song.title(), html)
         }

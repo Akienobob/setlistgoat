@@ -18,7 +18,7 @@ class AppViewModel(
         data object Splash : Screen
         data object SongLibrary : Screen
         data class SongEditor(val songId: Long) : Screen
-        data class StructureEditor(val songId: Long) : Screen
+        data class StructureEditor(val songId: Long, val variantId: Long? = null) : Screen
         data object Setlists : Screen
         data class SetlistEditor(val setlistId: Long) : Screen
         data object Metronome : Screen
@@ -36,7 +36,7 @@ class AppViewModel(
 
     private val backStack = ArrayDeque<Screen>()
 
-    val songLibraryViewModel by lazy { SongLibraryViewModel(context.songService()) }
+    val songLibraryViewModel by lazy { SongLibraryViewModel(context.songService(), context.variantService()) }
     val setlistViewModel     by lazy { 
         SetlistViewModel(
             context.setlistService(), 
@@ -49,6 +49,14 @@ class AppViewModel(
     }
     
     val metronomeViewModel   by lazy { MetronomeViewModel(context.metronomeService(), metronomeEngine) }
+
+    fun songEditorViewModel(songId: Long?) = SongEditorViewModel(
+        context.songService(), 
+        context.variantService(),
+        context.structureService(),
+        context.settingsService(),
+        songId
+    )
 
     init {
         _isDarkTheme.value = context.settingsService().getBoolean("app.isDarkTheme", true)
