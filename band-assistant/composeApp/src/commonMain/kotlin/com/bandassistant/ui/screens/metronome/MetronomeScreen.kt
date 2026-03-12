@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bandassistant.service.MetronomeService
 import com.bandassistant.viewmodel.MetronomeViewModel
+import org.jetbrains.compose.resources.stringResource
+import bandassistant.composeapp.generated.resources.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,7 +31,7 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
         topBar = {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text(
-                    "Metronome", 
+                    stringResource(Res.string.metronome_title), 
                     style = MaterialTheme.typography.titleMedium, 
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
@@ -67,7 +69,7 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
                     )
                     if (h > 450.dp) {
                         Text(
-                            "BPM",
+                            stringResource(Res.string.bpm),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                             letterSpacing = 2.sp
@@ -110,10 +112,10 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val isCompact = h < 500.dp
-                        BpmButton("-10", "Reduce tempo by 10", isCompact) { viewModel.setBpm(state.config.bpm - 10) }
-                        BpmButton("-1", "Reduce tempo by 1", isCompact) { viewModel.setBpm(state.config.bpm - 1) }
-                        BpmButton("+1", "Increase tempo by 1", isCompact) { viewModel.setBpm(state.config.bpm + 1) }
-                        BpmButton("+10", "Increase tempo by 10", isCompact) { viewModel.setBpm(state.config.bpm + 10) }
+                        BpmButton("-10", "-10 BPM", isCompact) { viewModel.setBpm(state.config.bpm - 10) }
+                        BpmButton("-1", "-1 BPM", isCompact) { viewModel.setBpm(state.config.bpm - 1) }
+                        BpmButton("+1", "+1 BPM", isCompact) { viewModel.setBpm(state.config.bpm + 1) }
+                        BpmButton("+10", "+10 BPM", isCompact) { viewModel.setBpm(state.config.bpm + 10) }
                     }
 
                     if (h > 420.dp) {
@@ -133,7 +135,7 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
                 ) {
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Tap along to set tempo") } },
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.metronome_tap_tempo)) } },
                         state = rememberTooltipState()
                     ) {
                         Button(
@@ -160,7 +162,7 @@ fun MetronomeScreen(viewModel: MetronomeViewModel) {
 
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text(if (state.isPlaying) "Stop Metronome" else "Start Metronome") } },
+                        tooltip = { PlainTooltip { Text(if (state.isPlaying) stringResource(Res.string.metronome_stop) else stringResource(Res.string.metronome_start)) } },
                         state = rememberTooltipState()
                     ) {
                         Button(
@@ -214,7 +216,7 @@ private fun MetronomeSettingsCard(state: MetronomeViewModel.State, viewModel: Me
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Subdivision", 
+                stringResource(Res.string.settings_report_config),
                 style = MaterialTheme.typography.labelSmall, 
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
             )

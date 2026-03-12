@@ -1,10 +1,8 @@
 package com.bandassistant.ui.screens.songs
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -21,6 +19,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.bandassistant.domain.SongVariant
 import com.bandassistant.viewmodel.AppViewModel
 import com.bandassistant.viewmodel.SongEditorViewModel
+import org.jetbrains.compose.resources.stringResource
+import bandassistant.composeapp.generated.resources.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,11 +36,9 @@ fun SongEditorScreen(
     var showAddVariantDialog by remember { mutableStateOf(false) }
     var editingVariant by remember { mutableStateOf<SongVariant?>(null) }
     
-    // Для автозаполнения артиста
     var showArtistDropdown by remember { mutableStateOf(false) }
     val filteredArtists = form.allArtists.filter { it.contains(form.artist, ignoreCase = true) && it != form.artist }
 
-    // Контроль навигации после сохранения
     LaunchedEffect(form.isSaved, form.navigateToStructure, form.navigateToNew) {
         if (form.isSaved) onBack()
         form.navigateToStructure?.let { id -> onNavigateToStructure(id) }
@@ -50,12 +48,12 @@ fun SongEditorScreen(
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddVariantDialog = false },
-            title = { Text("New Variant Name") },
+            title = { Text(stringResource(Res.string.variant_new_name_title)) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = { Text("e.g. Acoustic, Radio Edit") },
+                    placeholder = { Text(stringResource(Res.string.variant_name_placeholder)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -63,10 +61,10 @@ fun SongEditorScreen(
                 Button(
                     onClick = { viewModel.addVariant(name); showAddVariantDialog = false },
                     enabled = name.isNotBlank()
-                ) { Text("Create") }
+                ) { Text(stringResource(Res.string.action_create)) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddVariantDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddVariantDialog = false }) { Text(stringResource(Res.string.action_cancel)) }
             }
         )
     }
@@ -78,30 +76,25 @@ fun SongEditorScreen(
             onSave = { updated -> 
                 viewModel.updateVariant(updated)
                 editingVariant = null
-            },
-            onMagicParse = { text ->
-                // В этой версии Magic Parse просто возвращает распарсенные секции через ViewModel
-                // Но нам нужно передать их во ViewModel варианта
-            },
-            viewModel = viewModel
+            }
         )
     }
 
     form.duplicateWarning?.let { warning ->
         AlertDialog(
             onDismissRequest = { viewModel.onTitleChanged(form.title) },
-            title = { Text("Duplicate Song") },
+            title = { Text(stringResource(Res.string.editor_duplicate_title)) },
             text = { Text(warning.message) },
             confirmButton = {
                 if (warning.canCreateVariant) {
                     Button(onClick = { viewModel.createVariantFromDuplicate() }) {
-                        Text("Create as Variant")
+                        Text(stringResource(Res.string.editor_create_as_variant))
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.onTitleChanged(form.title) }) {
-                    Text("Close")
+                    Text(stringResource(Res.string.action_close))
                 }
             }
         )
@@ -111,10 +104,16 @@ fun SongEditorScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(if (songId == null || songId == 0L) "New Song" else "Edit Song", color = MaterialTheme.colorScheme.onSurface) },
+                title = { 
+                    Text(
+                        if (songId == null || songId == 0L) stringResource(Res.string.editor_new_song) 
+                        else stringResource(Res.string.editor_edit_song), 
+                        color = MaterialTheme.colorScheme.onSurface
+                    ) 
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back), tint = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -136,7 +135,7 @@ fun SongEditorScreen(
                             modifier = Modifier.weight(1f),
                             enabled = form.isValid && !form.isLoading
                         ) {
-                            Text("SAVE & NEW", fontSize = 12.sp)
+                            Text(stringResource(Res.string.editor_save_new), fontSize = 11.sp)
                         }
                     }
                     
@@ -145,7 +144,7 @@ fun SongEditorScreen(
                         modifier = Modifier.weight(1f),
                         enabled = form.isValid && !form.isLoading
                     ) {
-                        Text("TO SECTIONS", fontSize = 12.sp)
+                        Text(stringResource(Res.string.editor_to_sections), fontSize = 11.sp)
                     }
 
                     Button(
@@ -156,7 +155,7 @@ fun SongEditorScreen(
                         if (form.isLoading) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         } else {
-                            Text("SAVE & EXIT", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(stringResource(Res.string.editor_save_exit), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
                     }
                 }
@@ -176,7 +175,7 @@ fun SongEditorScreen(
                     OutlinedTextField(
                         value = form.title,
                         onValueChange = viewModel::onTitleChanged,
-                        label = { Text("Song Title*") },
+                        label = { Text(stringResource(Res.string.song_title_required)) },
                         modifier = Modifier.fillMaxWidth(),
                         isError = form.error != null && form.title.isBlank()
                     )
@@ -191,7 +190,7 @@ fun SongEditorScreen(
                                     viewModel.onArtistChanged(it)
                                     showArtistDropdown = true
                                 },
-                                label = { Text("Artist / Composer") },
+                                label = { Text(stringResource(Res.string.artist)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 trailingIcon = {
                                     IconButton(onClick = { showArtistDropdown = !showArtistDropdown }) {
@@ -230,7 +229,7 @@ fun SongEditorScreen(
                                 colors = CheckboxDefaults.colors(checkmarkColor = Color.White)
                             )
                             Text(
-                                "Set as default / Use for next songs", 
+                                stringResource(Res.string.editor_set_default_artist), 
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                             )
@@ -243,7 +242,7 @@ fun SongEditorScreen(
                         OutlinedTextField(
                             value = form.bpm,
                             onValueChange = viewModel::onBpmChanged,
-                            label = { Text("BPM") },
+                            label = { Text(stringResource(Res.string.bpm)) },
                             modifier = Modifier.weight(1f)
                         )
                         
@@ -260,7 +259,7 @@ fun SongEditorScreen(
                         OutlinedTextField(
                             value = form.notes,
                             onValueChange = viewModel::onNotesChanged,
-                            label = { Text("General Notes / Lyrics for Magic Parse") },
+                            label = { Text(stringResource(Res.string.editor_notes_placeholder)) },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 5
                         )
@@ -272,7 +271,7 @@ fun SongEditorScreen(
                         ) {
                             if (form.parsedSections.isNotEmpty()) {
                                 TextButton(onClick = viewModel::clearParsedSections) {
-                                    Text("CLEAR PARSED", color = MaterialTheme.colorScheme.error)
+                                    Text(stringResource(Res.string.editor_clear_parsed), color = MaterialTheme.colorScheme.error)
                                 }
                                 Spacer(Modifier.width(8.dp))
                             }
@@ -284,13 +283,13 @@ fun SongEditorScreen(
                             ) {
                                 Icon(Icons.Default.AutoAwesome, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("MAGIC PARSE")
+                                Text(stringResource(Res.string.editor_magic_parse))
                             }
                         }
                         
                         if (form.parsedSections.isNotEmpty()) {
                             Text(
-                                "Sections detected: ${form.parsedSections.size}. They will be added to the song structure upon saving.",
+                                stringResource(Res.string.editor_sections_detected, form.parsedSections.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 8.dp)
@@ -308,7 +307,7 @@ fun SongEditorScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                "SONG VARIANTS", 
+                                stringResource(Res.string.editor_song_variants_caps), 
                                 style = MaterialTheme.typography.labelLarge, 
                                 color = MaterialTheme.colorScheme.primary,
                                 letterSpacing = 1.sp
@@ -316,7 +315,7 @@ fun SongEditorScreen(
                             TextButton(onClick = { showAddVariantDialog = true }) {
                                 Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("ADD VARIANT")
+                                Text(stringResource(Res.string.editor_add_variant))
                             }
                         }
                     }
@@ -324,7 +323,7 @@ fun SongEditorScreen(
                     if (form.variants.isEmpty()) {
                         item {
                             Text(
-                                "No variants created yet. Add variants for different keys or tempos.",
+                                stringResource(Res.string.editor_no_variants),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                 modifier = Modifier.padding(vertical = 8.dp)
@@ -362,7 +361,7 @@ private fun KeySelector(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { Text("Key") },
+            label = { Text(stringResource(Res.string.key)) },
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
                 IconButton(onClick = { expanded = true }) {
@@ -376,7 +375,7 @@ private fun KeySelector(
             onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 400.dp)
         ) {
-            Text("Major Keys", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(Res.string.key_major_label), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.primary)
             majorKeys.chunked(3).forEach { row ->
                 Row {
                     row.forEach { key ->
@@ -390,7 +389,7 @@ private fun KeySelector(
             }
             
             HorizontalDivider()
-            Text("Minor Keys", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.secondary)
+            Text(stringResource(Res.string.key_minor_label), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.secondary)
             minorKeys.chunked(3).forEach { row ->
                 Row {
                     row.forEach { key ->
@@ -405,7 +404,7 @@ private fun KeySelector(
             
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text("Clear", color = MaterialTheme.colorScheme.error) },
+                text = { Text(stringResource(Res.string.key_clear), color = MaterialTheme.colorScheme.error) },
                 onClick = { onValueChange(""); expanded = false }
             )
         }
@@ -437,24 +436,21 @@ private fun VariantCard(
             }
             
             IconButton(onClick = onMakeMain) {
-                Icon(Icons.Default.StarBorder, "Make Main", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.StarBorder, stringResource(Res.string.variant_make_main), tint = MaterialTheme.colorScheme.primary)
             }
             
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                Icon(Icons.Default.DeleteOutline, stringResource(Res.string.action_delete), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VariantEditDialog(
     variant: SongVariant,
     onDismiss: () -> Unit,
-    onSave: (SongVariant) -> Unit,
-    onMagicParse: (String) -> Unit,
-    viewModel: SongEditorViewModel
+    onSave: (SongVariant) -> Unit
 ) {
     var name by remember { mutableStateOf(variant.name()) }
     var bpm by remember { mutableStateOf(variant.bpmOverride()?.toString() ?: "") }
@@ -463,19 +459,19 @@ private fun VariantEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Variant") },
+        title = { Text(stringResource(Res.string.variant_edit_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Variant Name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(Res.string.variant_name_label)) }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = bpm, onValueChange = { bpm = it }, label = { Text("BPM Override") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = bpm, onValueChange = { bpm = it }, label = { Text(stringResource(Res.string.variant_bpm_override)) }, modifier = Modifier.weight(1f))
                     
                     Box(modifier = Modifier.weight(1f)) {
                         var expanded by remember { mutableStateOf(false) }
                         OutlinedTextField(
                             value = key,
                             onValueChange = { key = it },
-                            label = { Text("Key") },
+                            label = { Text(stringResource(Res.string.key)) },
                             trailingIcon = { IconButton(onClick = { expanded = true }) { Icon(Icons.Default.ArrowDropDown, null) } },
                             readOnly = true
                         )
@@ -493,21 +489,17 @@ private fun VariantEditDialog(
                     OutlinedTextField(
                         value = notes, 
                         onValueChange = { notes = it }, 
-                        label = { Text("Variant Notes / Lyrics") }, 
+                        label = { Text(stringResource(Res.string.variant_notes_lyrics)) }, 
                         modifier = Modifier.fillMaxWidth(), 
                         minLines = 3
                     )
                     
                     Button(
-                        onClick = { 
-                            // Мы не можем легко вызвать Magic Parse для варианта в текущей структуре БД без сохранения самого варианта.
-                            // Но мы можем пометить, что при сохранении нужно распарсить эти заметки.
-                            // Для простоты пока добавим кнопку, которая просто уведомляет
-                        },
+                        onClick = { },
                         modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                     ) {
-                        Text("MAGIC PARSE (Experimental)", fontSize = 10.sp)
+                        Text(stringResource(Res.string.variant_magic_parse_exp), fontSize = 10.sp)
                     }
                 }
             }
@@ -515,10 +507,10 @@ private fun VariantEditDialog(
         confirmButton = {
             Button(onClick = {
                 onSave(variant.withBpmOverride(bpm.toIntOrNull()).withKeyOverride(key.ifBlank { null }).withNotes(notes.ifBlank { null }))
-            }) { Text("Save") }
+            }) { Text(stringResource(Res.string.action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
         }
     )
 }

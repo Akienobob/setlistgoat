@@ -26,7 +26,6 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.0")
             implementation(project(":backend"))
-            implementation("org.jetbrains.compose.components:components-resources:1.6.11")
             implementation(compose.materialIconsExtended)
         }
 
@@ -34,7 +33,6 @@ kotlin {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.kotlinx.coroutines.android)
-            // Используем стабильную версию 1.0.3
             implementation("org.sqldroid:sqldroid:1.0.3")
         }
 

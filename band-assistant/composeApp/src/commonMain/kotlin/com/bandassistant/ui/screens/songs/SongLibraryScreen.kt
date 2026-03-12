@@ -1,7 +1,6 @@
 package com.bandassistant.ui.screens.songs
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -15,18 +14,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.bandassistant.domain.Song
 import com.bandassistant.domain.SongVariant
-import com.bandassistant.util.PlatformFileHandler
 import com.bandassistant.viewmodel.AppViewModel
 import com.bandassistant.viewmodel.SongLibraryViewModel
+import org.jetbrains.compose.resources.stringResource
+import bandassistant.composeapp.generated.resources.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,13 +36,13 @@ fun SongLibraryScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Song Library", color = MaterialTheme.colorScheme.onSurface) },
+                title = { Text(stringResource(Res.string.song_library_title), color = MaterialTheme.colorScheme.onSurface) },
                 actions = {
                     TextButton(
                         onClick = { appViewModel.navigate(AppViewModel.Screen.SongEditor(0)) },
                         modifier = Modifier.padding(horizontal = 8.dp)
                     ) {
-                        Text("ADD SONG", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(Res.string.action_add_song_caps), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -60,7 +56,7 @@ fun SongLibraryScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = viewModel::onSearchQueryChanged,
-                    placeholder = { Text("Search songs or artists…") },
+                    placeholder = { Text(stringResource(Res.string.search_placeholder)) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     singleLine = true
                 )
@@ -70,11 +66,15 @@ fun SongLibraryScreen(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 
                     is SongLibraryViewModel.State.Error ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Error: ${s.message}", color = MaterialTheme.colorScheme.error) }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { 
+                            Text(stringResource(Res.string.error_prefix, s.message), color = MaterialTheme.colorScheme.error) 
+                        }
 
                     is SongLibraryViewModel.State.Success -> {
                         if (s.items.isEmpty()) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No songs yet") }
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { 
+                                Text(stringResource(Res.string.empty_songs_message)) 
+                            }
                         } else {
                             LazyColumn(
                                 contentPadding = PaddingValues(16.dp),
@@ -126,14 +126,14 @@ private fun SongItem(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Song") },
-            text = { Text("Delete \"${song.title()}\"? All variants will also be removed.") },
+            title = { Text(stringResource(Res.string.delete_song_title)) },
+            text = { Text(stringResource(Res.string.delete_song_confirmation, song.title())) },
             confirmButton = {
                 TextButton(onClick = { showDeleteDialog = false; onDelete() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(Res.string.action_cancel)) } }
         )
     }
 
@@ -161,7 +161,7 @@ private fun SongItem(
                             Spacer(Modifier.width(8.dp))
                             Icon(
                                 Icons.Default.Layers, 
-                                "Variants", 
+                                stringResource(Res.string.variants_label), 
                                 modifier = Modifier
                                     .size(20.dp)
                                     .clickable { onToggleExpanded() }, 
@@ -193,48 +193,48 @@ private fun SongItem(
                     Box {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Share or Export") } },
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_share_export)) } },
                             state = rememberTooltipState()
                         ) {
                             IconButton(onClick = { showShareMenu = true }) {
-                                Icon(Icons.Default.Share, "Share", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Default.Share, stringResource(Res.string.tooltip_share_export), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                         DropdownMenu(expanded = showShareMenu, onDismissRequest = { showShareMenu = false }) {
-                            DropdownMenuItem(text = { Text("📋 Copy Report") }, onClick = { onCopyReport(); showShareMenu = false })
-                            DropdownMenuItem(text = { Text("📤 Share Report File") }, onClick = { onShareReport(); showShareMenu = false })
-                            DropdownMenuItem(text = { Text("🖨️ Print / Save PDF") }, onClick = { onPrintReport(); showShareMenu = false })
-                            DropdownMenuItem(text = { Text("💾 Save Report to Disk") }, onClick = { onSaveReport(); showShareMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.report_copy)) }, onClick = { onCopyReport(); showShareMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.report_share)) }, onClick = { onShareReport(); showShareMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.report_print)) }, onClick = { onPrintReport(); showShareMenu = false })
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.report_save)) }, onClick = { onSaveReport(); showShareMenu = false })
                         }
                     }
                     
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Structure & Cues") } },
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_structure_cues)) } },
                         state = rememberTooltipState()
                     ) {
                         IconButton(onClick = { onStructure(null) }) {
-                            Icon(Icons.Default.Notes, "Structure", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.Notes, stringResource(Res.string.tooltip_structure_cues), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
 
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Edit Song & Variants") } },
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_edit_song)) } },
                         state = rememberTooltipState()
                     ) {
                         IconButton(onClick = onEdit) { 
-                            Icon(Icons.Default.Edit, "Edit", tint = MaterialTheme.colorScheme.primary) 
+                            Icon(Icons.Default.Edit, stringResource(Res.string.tooltip_edit_song), tint = MaterialTheme.colorScheme.primary) 
                         }
                     }
 
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text("Delete Song") } },
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_delete_song)) } },
                         state = rememberTooltipState()
                     ) {
                         IconButton(onClick = { showDeleteDialog = true }) { 
-                            Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f)) 
+                            Icon(Icons.Default.Delete, stringResource(Res.string.tooltip_delete_song), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
                         }
                     }
                 }

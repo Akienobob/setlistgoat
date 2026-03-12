@@ -1,21 +1,12 @@
 package com.bandassistant.service;
 
-import com.bandassistant.domain.Song;
-import com.bandassistant.domain.SongSection;
-import com.bandassistant.domain.SongVariant;
-import com.bandassistant.domain.Setlist;
-import com.bandassistant.domain.SetlistItem;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import com.bandassistant.domain.*;
+import com.fasterxml.jackson.annotation.*;
+import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.*;
 
 public class ExportService {
 
@@ -24,6 +15,22 @@ public class ExportService {
     private final StructureService structureService;
     private final VariantService variantService;
     private final ObjectMapper objectMapper;
+
+    // Гибкие DTO для импорта (поля могут отсутствовать в JSON)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SongDto(String title, String artist, Integer bpm, String key, String notes) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SectionDto(SongSection.SectionType type, String label, Integer measureCount, Integer tsNumerator, Integer tsDenominator, String lyrics, String notes) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SongExportDto(SongDto song, List<SectionDto> sections, List<SongVariant> variants) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record FullExportDto(List<SongExportDto> songs, List<SetlistExportDto> setlists) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SetlistExportDto(String name, String eventDate, String venue, String notes, List<SetlistItem> items, List<SongExportDto> includedSongs) {}
 
     public ExportService(SongService songService, SetlistService setlistService, 
                          StructureService structureService, VariantService variantService) {
@@ -35,31 +42,19 @@ public class ExportService {
         this.objectMapper = new ObjectMapper();
         this.objectMapper.registerModule(new JavaTimeModule());
         this.objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        this.objectMapper.setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+        this.objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     }
 
-    public static record FullExport(
-            List<SongExport> songs,
-            List<SetlistExport> setlists
-    ) {}
-
-    public static record SongExport(
-            Song song,
-            List<SongSection> sections,
-            List<SongVariant> variants
-    ) {}
-
-    public static record SetlistExport(
-            Setlist setlist,
-            List<SetlistItem> items,
-            List<SongExport> includedSongs 
-    ) {}
+    public static record FullExport(List<SongExport> songs, List<SetlistExport> setlists) {}
+    public static record SongExport(Song song, List<SongSection> sections, List<SongVariant> variants) {}
+    public static record SetlistExport(Setlist setlist, List<SetlistItem> items, List<SongExport> includedSongs) {}
 
     public String exportAllToJson() throws IOException {
         List<Song> allSongs = songService.getAllSongs();
         List<SongExport> songExports = new ArrayList<>();
         for (Song song : allSongs) {
-            songExports.add(createSongExport(song.id()));
+            SongExport se = createSongExport(song.id());
+            if (se != null) songExports.add(se);
         }
 
         List<Setlist> allSetlists = setlistService.getAllSetlists();
@@ -78,136 +73,83 @@ public class ExportService {
     }
 
     private SongExport createSongExport(long songId) {
-        var song = songService.getSongById(songId);
-        // После перехода на JSON используем новый метод getSections
-        var sections = structureService.getSections(songId, null);
-        var variants = variantService.getVariantsForSong(songId);
-        return new SongExport(song, sections, variants);
+        try {
+            var song = songService.getSongById(songId);
+            var sections = structureService.getSections(songId, null);
+            var variants = variantService.getVariantsForSong(songId);
+            return new SongExport(song, sections, variants);
+        } catch (Exception e) { return null; }
     }
 
     private SetlistExport createSetlistExport(long setlistId) {
         Setlist setlist = setlistService.getSetlistById(setlistId);
         var items = setlistService.getItems(setlistId);
-        
         List<SongExport> includedSongs = new ArrayList<>();
         for (var item : items) {
             if (item.itemType() == SetlistItem.ItemType.SONG) {
-                includedSongs.add(createSongExport(item.songId()));
+                SongExport se = createSongExport(item.songId());
+                if (se != null) includedSongs.add(se);
             }
         }
-        
         return new SetlistExport(setlist, items, includedSongs);
     }
 
     public void importFromJson(String json) throws IOException {
-        try {
-            FullExport data = objectMapper.readValue(json, FullExport.class);
+        JsonNode root = objectMapper.readTree(json);
+        if (root.has("songs")) {
+            FullExportDto data = objectMapper.readValue(json, FullExportDto.class);
             importFullData(data);
-        } catch (Exception e) {
-            SetlistExport setlistData = objectMapper.readValue(json, SetlistExport.class);
+        } else {
+            SetlistExportDto setlistData = objectMapper.readValue(json, SetlistExportDto.class);
             importSingleSetlist(setlistData);
         }
     }
 
-    private void importFullData(FullExport data) {
-        Map<Long, Long> songIdMap = new HashMap<>();
-        Map<Long, Long> variantIdMap = new HashMap<>();
-        
-        for (SongExport se : data.songs()) {
-            ImportResult res = importSong(se);
-            songIdMap.put(se.song().id(), res.newSongId);
-            variantIdMap.putAll(res.variantIdMap);
-        }
-        
-        for (SetlistExport sle : data.setlists()) {
-            importSetlistWithMapping(sle, songIdMap, variantIdMap);
-        }
-    }
-
-    private void importSingleSetlist(SetlistExport data) {
-        Map<Long, Long> songIdMap = new HashMap<>();
-        Map<Long, Long> variantIdMap = new HashMap<>();
-        
-        if (data.includedSongs() != null) {
-            for (SongExport se : data.includedSongs()) {
-                ImportResult res = importSong(se);
-                songIdMap.put(se.song().id(), res.newSongId);
-                variantIdMap.putAll(res.variantIdMap);
+    private void importFullData(FullExportDto data) {
+        if (data.songs() != null) {
+            for (SongExportDto se : data.songs()) {
+                importSongDto(se);
             }
         }
-        
-        importSetlistWithMapping(data, songIdMap, variantIdMap);
     }
 
-    private static record ImportResult(long newSongId, Map<Long, Long> variantIdMap) {}
+    private void importSingleSetlist(SetlistExportDto data) {
+        if (data.includedSongs() != null) {
+            for (SongExportDto se : data.includedSongs()) {
+                importSongDto(se);
+            }
+        }
+        setlistService.createSetlist(Setlist.create(data.name(), null, data.venue()));
+    }
 
-    private ImportResult importSong(SongExport se) {
-        long songId;
-        var existing = songService.searchSongs(se.song().title());
+    private long importSongDto(SongExportDto se) {
+        var s = se.song();
+        var existing = songService.searchSongs(s.title());
         Song songToUse = null;
-        for (var s : existing) {
-            if (s.title().equalsIgnoreCase(se.song().title()) && 
-                ((s.artist() == null && se.song().artist() == null) || 
-                 (s.artist() != null && s.artist().equalsIgnoreCase(se.song().artist())))) {
-                songToUse = s;
+        for (var ex : existing) {
+            if (ex.title().equalsIgnoreCase(s.title())) {
+                songToUse = ex;
                 break;
             }
         }
 
         if (songToUse == null) {
-            songToUse = songService.createSong(
-                se.song().title(), se.song().artist(), se.song().bpm(), se.song().key(), se.song().notes()
-            );
-            // Импорт структуры в основной вариант
-            for (SongSection section : se.sections()) {
-                structureService.addSection(
-                    songToUse.id(), null, section.type(), section.label(), 
-                    section.measureCount(), section.tsNumerator(), section.tsDenominator()
-                );
-            }
-        }
-        songId = songToUse.id();
-
-        Map<Long, Long> vMap = new HashMap<>();
-        if (se.variants() != null) {
-            var currentVariants = variantService.getVariantsForSong(songId);
-            for (var v : se.variants()) {
-                var existingV = currentVariants.stream().filter(cv -> cv.name().equalsIgnoreCase(v.name())).findFirst();
-                if (existingV.isPresent()) {
-                    vMap.put(v.id(), existingV.get().id());
-                } else {
-                    // Создаем вариант с уже готовой структурой (если она есть)
-                    var newV = variantService.createVariant(songId, v.name());
-                    variantService.updateVariant(newV
-                        .withBpmOverride(v.bpmOverride())
-                        .withKeyOverride(v.keyOverride())
-                        .withNotes(v.notes())
-                        .withStructure(v.structureJson()));
-                    vMap.put(v.id(), newV.id());
+            songToUse = songService.createSong(s.title(), s.artist(), s.bpm(), s.key(), s.notes());
+            if (se.sections() != null) {
+                List<SongSection> importedSections = new ArrayList<>();
+                for (int i = 0; i < se.sections().size(); i++) {
+                    SectionDto sec = se.sections().get(i);
+                    importedSections.add(new SongSection(
+                        0, songToUse.id(), sec.type(), sec.label(), i, 
+                        sec.measureCount() != null ? sec.measureCount() : 8, 
+                        sec.tsNumerator() != null ? sec.tsNumerator() : 4, 
+                        sec.tsDenominator() != null ? sec.tsDenominator() : 4,
+                        null, sec.lyrics(), sec.notes()
+                    ));
                 }
+                structureService.overwriteStructure(songToUse.id(), null, importedSections);
             }
         }
-
-        return new ImportResult(songId, vMap);
-    }
-
-    private void importSetlistWithMapping(SetlistExport sle, Map<Long, Long> songIdMap, Map<Long, Long> variantIdMap) {
-        Setlist savedSetlist = setlistService.createSetlist(
-            Setlist.create(sle.setlist().name(), sle.setlist().eventDate(), sle.setlist().venue())
-        );
-        for (SetlistItem item : sle.items()) {
-            if (item.itemType() == SetlistItem.ItemType.SONG) {
-                Long newSongId = songIdMap.get(item.songId());
-                if (newSongId != null) {
-                    Long newVariantId = item.variantId() != null ? variantIdMap.get(item.variantId()) : null;
-                    var newItem = setlistService.addSongToSetlist(savedSetlist.id(), newSongId, newVariantId);
-                    if (item.performanceNotes() != null || item.transitionSeconds() != null) {
-                        setlistService.updateItem(newItem.withNotes(item.performanceNotes()).withTransition(item.transitionSeconds()));
-                    }
-                }
-            } else if (item.itemType() == SetlistItem.ItemType.HEADER) {
-                setlistService.addLabelToSetlist(savedSetlist.id(), item.performanceNotes());
-            }
-        }
+        return songToUse.id();
     }
 }

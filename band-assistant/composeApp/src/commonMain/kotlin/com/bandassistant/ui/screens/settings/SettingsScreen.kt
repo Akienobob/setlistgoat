@@ -2,6 +2,7 @@ package com.bandassistant.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,13 +18,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bandassistant.viewmodel.AppViewModel
+import org.jetbrains.compose.resources.stringResource
+import bandassistant.composeapp.generated.resources.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(appViewModel: AppViewModel) {
     val isDarkTheme by appViewModel.isDarkTheme.collectAsState()
     val fontScale by appViewModel.fontScale.collectAsState()
+    val language by appViewModel.language.collectAsState()
     val settingsService = appViewModel.context.settingsService()
+    
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var showAuthor by remember { mutableStateOf(settingsService.getBoolean("report.showAuthor", true)) }
     var showBpm by remember { mutableStateOf(settingsService.getBoolean("report.showBpm", true)) }
@@ -39,9 +47,10 @@ fun SettingsScreen(appViewModel: AppViewModel) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Settings", color = MaterialTheme.colorScheme.onSurface) },
+                title = { Text(stringResource(Res.string.nav_settings), color = MaterialTheme.colorScheme.onSurface) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }
@@ -53,9 +62,30 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Language Selection
+            item {
+                SettingsSectionTitle(stringResource(Res.string.settings_language))
+                SettingsCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            stringResource(Res.string.settings_language),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        LanguageSelector(currentLanguage = language) { newLang ->
+                            appViewModel.setLanguage(newLang)
+                        }
+                    }
+                }
+            }
+
             // Appearance Section
             item {
-                SettingsSectionTitle("Appearance")
+                SettingsSectionTitle(stringResource(Res.string.settings_appearance))
                 SettingsCard {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -64,7 +94,7 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("Dark Theme", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                                Text(stringResource(Res.string.settings_dark_mode), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                                 Text("Midnight Studio style", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                             }
                             Switch(
@@ -75,7 +105,8 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                         
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                         
-                        Text("Text Scale (${(fontScale * 100).toInt()}%)", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        // Убраны вычисления процентов из кода, используется чистая строка из ресурсов
+                        Text(stringResource(Res.string.settings_font_scale), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         Slider(
                             value = fontScale,
                             onValueChange = { appViewModel.setFontScale(it) },
@@ -103,7 +134,7 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    SettingsSectionTitle("Report Configuration", modifier = Modifier.weight(1f))
+                    SettingsSectionTitle(stringResource(Res.string.settings_report_config), modifier = Modifier.weight(1f))
                     Icon(
                         imageVector = Icons.Default.ExpandMore,
                         contentDescription = null,
@@ -114,10 +145,9 @@ fun SettingsScreen(appViewModel: AppViewModel) {
 
                 SettingsCard {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        // Всегда видимая краткая информация или кнопка управления
                         if (!isReportsExpanded) {
                             Text(
-                                "Tap to configure PDF/HTML reports",
+                                "...",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -126,42 +156,42 @@ fun SettingsScreen(appViewModel: AppViewModel) {
 
                         AnimatedVisibility(visible = isReportsExpanded) {
                             Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                                ReportSettingToggle("Show Artist/Author", showAuthor) { 
+                                ReportSettingToggle(stringResource(Res.string.artist), showAuthor) { 
                                     showAuthor = it
                                     settingsService.saveBoolean("report.showAuthor", it)
                                 }
-                                ReportSettingToggle("Show BPM (Tempo)", showBpm) { 
+                                ReportSettingToggle(stringResource(Res.string.bpm), showBpm) { 
                                     showBpm = it
                                     settingsService.saveBoolean("report.showBpm", it)
                                 }
-                                ReportSettingToggle("Show Musical Key", showKey) { 
+                                ReportSettingToggle(stringResource(Res.string.key), showKey) { 
                                     showKey = it
                                     settingsService.saveBoolean("report.showKey", it)
                                 }
-                                ReportSettingToggle("Show Date", showDate) { 
+                                ReportSettingToggle("Date", showDate) { 
                                     showDate = it
                                     settingsService.saveBoolean("report.showDate", it)
                                 }
-                                ReportSettingToggle("Show Song Structure", showStructure) { 
+                                ReportSettingToggle("Structure", showStructure) { 
                                     showStructure = it
                                     settingsService.saveBoolean("report.showStructure", it)
                                 }
-                                ReportSettingToggle("Show Performance Notes", showNotes) { 
+                                ReportSettingToggle(stringResource(Res.string.settings_show_notes), showNotes) { 
                                     showNotes = it
                                     settingsService.saveBoolean("report.showNotes", it)
                                 }
-                                ReportSettingToggle("Show Total Duration", showDuration) { 
+                                ReportSettingToggle("Duration", showDuration) { 
                                     showDuration = it
                                     settingsService.saveBoolean("report.showTotalDuration", it)
                                 }
                                 
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                                 
-                                ReportSettingToggle("Show Chords [Am]", showChords) { 
+                                ReportSettingToggle(stringResource(Res.string.settings_show_chords), showChords) { 
                                     showChords = it
                                     settingsService.saveBoolean("report.showChords", it)
                                 }
-                                ReportSettingToggle("Show Lyrics / Text", showLyrics) { 
+                                ReportSettingToggle(stringResource(Res.string.settings_show_lyrics), showLyrics) { 
                                     showLyrics = it
                                     settingsService.saveBoolean("report.showLyrics", it)
                                 }
@@ -173,40 +203,49 @@ fun SettingsScreen(appViewModel: AppViewModel) {
 
             // Data Section
             item {
-                SettingsSectionTitle("Data Management")
+                SettingsSectionTitle(stringResource(Res.string.settings_data_backup))
                 SettingsCard {
                     Column(modifier = Modifier.padding(8.dp)) {
                         TextButton(
-                            onClick = { appViewModel.setlistViewModel.backupAll(appViewModel.fileHandler) },
+                            onClick = { 
+                                appViewModel.setlistViewModel.backupAll(appViewModel.fileHandler)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Export started...")
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Backup, null)
                             Spacer(Modifier.width(12.dp))
-                            Text("FULL BACKUP (JSON)")
+                            Text(stringResource(Res.string.settings_export_db).uppercase())
                         }
                         TextButton(
-                            onClick = { appViewModel.setlistViewModel.importData(appViewModel.fileHandler) },
+                            onClick = { 
+                                appViewModel.setlistViewModel.importData(appViewModel.fileHandler)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Select JSON file to import")
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.UploadFile, null)
                             Spacer(Modifier.width(12.dp))
-                            Text("RESTORE / IMPORT DATA")
+                            Text(stringResource(Res.string.settings_import_db).uppercase())
                         }
                     }
                 }
             }
 
-            // About Section
+            // About Section - Теперь полностью локализована
             item {
-                SettingsSectionTitle("About")
+                SettingsSectionTitle(stringResource(Res.string.settings_about))
                 SettingsCard {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("SetListGOAT", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-                        Text("Version 1.0.0 (MVP+)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(Res.string.settings_version, "1.0.0"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Professional tool for active musicians. Manage your repertoire, " +
-                            "build perfect setlists, and keep the rhythm with our high-precision metronome.",
+                            stringResource(Res.string.settings_about_description),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -215,6 +254,67 @@ fun SettingsScreen(appViewModel: AppViewModel) {
             }
             
             item { Spacer(Modifier.height(32.dp)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguageSelector(currentLanguage: String, onLanguageSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    
+    // Triple(Флаг, Код для логики, Полное название для меню)
+    val languages = listOf(
+        Triple("🇺🇸", "en", "English"),
+        Triple("🇩🇪", "de", "Deutsch"),
+        Triple("🇷🇺", "ru", "Русский")
+    )
+    
+    val selected = languages.find { it.second == currentLanguage } ?: languages[0]
+
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+            shape = MaterialTheme.shapes.small
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    // ОСТАВЛЯЕМ ТОЛЬКО ФЛАГ ДЛЯ ЧИСТОТЫ (Код убран)
+                    text = selected.first,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            languages.forEach { (flag, code, fullName) ->
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(flag, fontSize = 18.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(fullName, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    },
+                    onClick = {
+                        onLanguageSelected(code)
+                        expanded = false
+                    }
+                )
+            }
         }
     }
 }

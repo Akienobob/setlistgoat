@@ -30,6 +30,9 @@ class SetlistViewModel(
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
+    // Храним ссылку на SongLibraryViewModel для обновления после импорта
+    var songLibraryViewModel: SongLibraryViewModel? = null
+
     data class SetlistListState(
         val setlists: List<Setlist> = emptyList(),
         val isLoading: Boolean = false,
@@ -101,7 +104,6 @@ class SetlistViewModel(
             
             val song = allSongs.find { it.id() == item.songId() }
             if (song != null) {
-                // Пытаемся получить структуру из варианта или оригинала
                 val variantId = item.variantId()?.takeIf { it > 0 }
                 val sections = runCatching<List<SongSection>> {
                     structureService.getSections(song.id(), variantId) 
@@ -206,7 +208,10 @@ class SetlistViewModel(
                 val newSong = songService.createSong(title, null, null, null, null)
                 setlistService.addSongToSetlist(current.id(), newSong.id(), null)
             }
-                .onSuccess { openSetlist(current.id()) }
+                .onSuccess { 
+                    openSetlist(current.id()) 
+                    songLibraryViewModel?.refresh() // Обновляем библиотеку
+                }
                 .onFailure { e -> _detailState.update { s -> s.copy(error = e.message) } }
         }
     }
@@ -442,6 +447,7 @@ class SetlistViewModel(
                     runCatching { exportService.importFromJson(json) }
                         .onSuccess { 
                             loadSetlists() 
+                            songLibraryViewModel?.refresh() // Обновляем библиотеку
                             _listState.update { it.copy(error = null) } 
                         }
                         .onFailure { e -> _listState.update { it.copy(error = "Import failed: ${e.message}") } }

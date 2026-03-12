@@ -123,4 +123,8 @@ public class SetlistRepository {
     public void deleteItemsBySongId(long songId) {
         jdbc.update("DELETE FROM setlist_items WHERE song_id = ?", songId);
     }
+
+    public void clearVariantIdInItems(long variantId) {
+        jdbc.update("UPDATE setlist_items SET variant_id = NULL WHERE variant_id = ?", variantId);
+    }
 }

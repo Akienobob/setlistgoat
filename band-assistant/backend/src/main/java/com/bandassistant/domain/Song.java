@@ -15,8 +15,10 @@ public record Song(
 ) {
     public Song {
         if (title == null || title.isBlank()) throw new IllegalArgumentException("Song title must not be blank");
-        // Увеличиваем лимит до 1000 для поддержки подразделений метронома
-        if (bpm != null && (bpm < 20 || bpm > 1000)) throw new IllegalArgumentException("BPM must be between 20 and 1000");
+        // Разрешаем 0 или null как "значение не задано"
+        if (bpm != null && bpm != 0 && (bpm < 20 || bpm > 1000)) {
+            throw new IllegalArgumentException("BPM must be between 20 and 1000 (or 0 if unknown)");
+        }
     }
 
     public static Song create(String title, String artist, Integer bpm, String key, String notes) {

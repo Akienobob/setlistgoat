@@ -10,8 +10,20 @@ import java.io.File
 
 class AndroidFileHandler(private val context: Context) : PlatformFileHandler {
 
+    private var currentPickCallback: ((String?) -> Unit)? = null
+    
+    // Этот лямбда-вызов будет установлен в MainActivity
+    var pickerTrigger: (() -> Unit)? = null
+
+    /**
+     * Вызывается из MainActivity, когда файл выбран и его содержимое прочитано.
+     */
+    fun onFilePicked(content: String?) {
+        currentPickCallback?.invoke(content)
+        currentPickCallback = null
+    }
+
     override fun saveFile(fileName: String, content: String, mimeType: String) {
-        // For Android, "Saving" usually means sharing to a File Manager or Downloads
         shareFile(fileName, content, mimeType)
     }
 
@@ -31,7 +43,7 @@ class AndroidFileHandler(private val context: Context) : PlatformFileHandler {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         
-        val chooser = Intent.createChooser(intent, "Share Report")
+        val chooser = Intent.createChooser(intent, "Share File")
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
     }
@@ -48,13 +60,14 @@ class AndroidFileHandler(private val context: Context) : PlatformFileHandler {
     }
 
     override fun printText(title: String, content: String) {
-        // Use HTML sharing for print on Android, or a dedicated print service
-        // For simplicity in MVP, we share the HTML file which Android can print
         shareFile("$title.html", content, "text/html")
     }
 
     override fun pickFile(onContentReceived: (String?) -> Unit) {
-        // Implement via ActivityResultLauncher in MainActivity
+        currentPickCallback = onContentReceived
+        pickerTrigger?.invoke() ?: run {
+            onContentReceived(null)
+        }
     }
 
     override fun copyToClipboard(text: String) {

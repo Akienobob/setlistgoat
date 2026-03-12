@@ -58,7 +58,7 @@ public class ApplicationContext implements AutoCloseable {
 
         this.songService      = new SongService(songRepository, variantRepository, setlistRepository);
         this.structureService = new StructureService(variantRepository, songRepository);
-        this.variantService   = new VariantService(variantRepository, songRepository);
+        this.variantService   = new VariantService(variantRepository, songRepository, setlistRepository);
         this.setlistService   = new SetlistService(setlistRepository, songRepository, variantRepository);
         this.metronomeService = new MetronomeService();
         this.timelineService  = new TimelineService();

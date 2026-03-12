@@ -34,6 +34,9 @@ class AppViewModel(
     private val _fontScale = MutableStateFlow(1.0f)
     val fontScale: StateFlow<Float> = _fontScale.asStateFlow()
 
+    private val _language = MutableStateFlow("en")
+    val language: StateFlow<String> = _language.asStateFlow()
+
     private val backStack = ArrayDeque<Screen>()
 
     val songLibraryViewModel by lazy { SongLibraryViewModel(context.songService(), context.variantService()) }
@@ -61,6 +64,7 @@ class AppViewModel(
     init {
         _isDarkTheme.value = context.settingsService().getBoolean("app.isDarkTheme", true)
         _fontScale.value = context.settingsService().getSetting("app.fontScale", "1.0").toFloat()
+        _language.value = context.settingsService().getSetting("app.language", "en")
     }
 
     fun toggleTheme() {
@@ -71,6 +75,11 @@ class AppViewModel(
     fun setFontScale(scale: Float) {
         _fontScale.value = scale
         context.settingsService().saveSetting("app.fontScale", scale.toString())
+    }
+
+    fun setLanguage(lang: String) {
+        _language.value = lang
+        context.settingsService().saveSetting("app.language", lang)
     }
 
     fun getFontScale(): Float = _fontScale.value

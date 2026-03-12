@@ -4,6 +4,7 @@ import com.bandassistant.domain.Song;
 import com.bandassistant.domain.SongVariant;
 import com.bandassistant.repository.SongRepository;
 import com.bandassistant.repository.VariantRepository;
+import com.bandassistant.repository.SetlistRepository;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -12,10 +13,12 @@ public class VariantService {
 
     private final VariantRepository variantRepository;
     private final SongRepository songRepository;
+    private final SetlistRepository setlistRepository;
 
-    public VariantService(VariantRepository variantRepository, SongRepository songRepository) {
+    public VariantService(VariantRepository variantRepository, SongRepository songRepository, SetlistRepository setlistRepository) {
         this.variantRepository = variantRepository;
         this.songRepository = songRepository;
+        this.setlistRepository = setlistRepository;
     }
 
     public List<SongVariant> getVariantsForSong(long songId) {
@@ -41,6 +44,8 @@ public class VariantService {
 
     public void deleteVariant(long variantId) {
         requireVariantExists(variantId);
+        // Очищаем ссылки на этот вариант в сетлистах перед удалением
+        setlistRepository.clearVariantIdInItems(variantId);
         variantRepository.delete(variantId);
     }
 

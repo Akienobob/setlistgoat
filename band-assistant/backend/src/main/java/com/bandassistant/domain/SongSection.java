@@ -65,13 +65,14 @@ public record SongSection(
         @JsonSubTypes.Type(value = SectionType.Chorus.class, name = "Chorus"),
         @JsonSubTypes.Type(value = SectionType.Bridge.class, name = "Bridge"),
         @JsonSubTypes.Type(value = SectionType.Solo.class, name = "Solo"),
+        @JsonSubTypes.Type(value = SectionType.Instrumental.class, name = "Instrumental"),
         @JsonSubTypes.Type(value = SectionType.Outro.class, name = "Outro"),
         @JsonSubTypes.Type(value = SectionType.Custom.class, name = "Custom")
     })
     public sealed interface SectionType
             permits SectionType.Intro, SectionType.Verse, SectionType.PreChorus,
                     SectionType.Chorus, SectionType.Bridge, SectionType.Solo,
-                    SectionType.Outro, SectionType.Custom {
+                    SectionType.Instrumental, SectionType.Outro, SectionType.Custom {
 
         record Intro()      implements SectionType {}
         record Verse()      implements SectionType {}
@@ -79,6 +80,7 @@ public record SongSection(
         record Chorus()     implements SectionType {}
         record Bridge()     implements SectionType {}
         record Solo()       implements SectionType {}
+        record Instrumental() implements SectionType {}
         record Outro()      implements SectionType {}
         record Custom(String name) implements SectionType {}
 
@@ -90,6 +92,7 @@ public record SongSection(
                 case Chorus c     -> "Chorus";
                 case Bridge b     -> "Bridge";
                 case Solo s       -> "Solo";
+                case Instrumental i -> "Instrumental";
                 case Outro o      -> "Outro";
                 case Custom c     -> c.name();
             };
@@ -103,6 +106,7 @@ public record SongSection(
                 case Chorus c     -> "CHORUS";
                 case Bridge b     -> "BRIDGE";
                 case Solo s       -> "SOLO";
+                case Instrumental i -> "INSTRUMENTAL";
                 case Outro o      -> "OUTRO";
                 case Custom c     -> "CUSTOM:" + c.name();
             };
@@ -116,6 +120,7 @@ public record SongSection(
                 case "CHORUS"     -> new Chorus();
                 case "BRIDGE"     -> new Bridge();
                 case "SOLO"       -> new Solo();
+                case "INSTRUMENTAL" -> new Instrumental();
                 case "OUTRO"      -> new Outro();
                 default -> {
                     if (key != null && key.startsWith("CUSTOM:")) {

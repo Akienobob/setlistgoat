@@ -17,14 +17,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bandassistant.ui.screens.metronome.MetronomeScreen
 import com.bandassistant.ui.screens.setlists.SetlistsScreen
 import com.bandassistant.ui.screens.songs.SongEditorScreen
@@ -33,36 +31,34 @@ import com.bandassistant.ui.screens.songs.StructureEditorScreen
 import com.bandassistant.ui.screens.settings.SettingsScreen
 import com.bandassistant.ui.theme.BandAssistantTheme
 import com.bandassistant.ui.utils.PlatformBackHandler
+import com.bandassistant.ui.utils.ProvideAppLocale
 import com.bandassistant.viewmodel.AppViewModel
-import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.*
 import bandassistant.composeapp.generated.resources.*
 import kotlinx.coroutines.delay
 
 private data class NavItem(
-    val label: String?,
+    val labelRes: StringResource?, // Делаем nullable для поддержки иконок без подписи
     val icon: ImageVector,
     val screen: AppViewModel.Screen
-)
-
-private val navItems = listOf(
-    NavItem("Songs",     Icons.Default.Home,         AppViewModel.Screen.SongLibrary),
-    NavItem("Setlists",  Icons.AutoMirrored.Filled.List, AppViewModel.Screen.Setlists),
-    NavItem("Metronome", Icons.Default.PlayArrow,    AppViewModel.Screen.Metronome),
-    NavItem(null,        Icons.Default.MoreVert,     AppViewModel.Screen.Settings),
 )
 
 @Composable
 fun BandAssistantApp(appViewModel: AppViewModel) {
     val darkTheme by appViewModel.isDarkTheme.collectAsState()
     val fontScale by appViewModel.fontScale.collectAsState()
+    val language by appViewModel.language.collectAsState()
     
-    BandAssistantTheme(darkTheme = darkTheme, fontScale = fontScale) {
-        val screen by appViewModel.currentScreen.collectAsState()
+    // ProvideAppLocale с key(language) обеспечивает моментальное обновление всего интерфейса
+    ProvideAppLocale(language) {
+        BandAssistantTheme(darkTheme = darkTheme, fontScale = fontScale) {
+            val screen by appViewModel.currentScreen.collectAsState()
 
-        if (screen is AppViewModel.Screen.Splash) {
-            SplashScreen(onFinished = { appViewModel.replace(AppViewModel.Screen.SongLibrary) })
-        } else {
-            MainAppContent(appViewModel, screen, darkTheme)
+            if (screen is AppViewModel.Screen.Splash) {
+                SplashScreen(onFinished = { appViewModel.replace(AppViewModel.Screen.SongLibrary) })
+            } else {
+                MainAppContent(appViewModel, screen, darkTheme)
+            }
         }
     }
 }
@@ -122,13 +118,13 @@ private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Scre
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (val s = screen) {
+                when (screen) {
                     is AppViewModel.Screen.SongLibrary ->
                         SongLibraryScreen(appViewModel.songLibraryViewModel, appViewModel)
 
                     is AppViewModel.Screen.SongEditor ->
                         SongEditorScreen(
-                            songId = s.songId.takeIf { it > 0 },
+                            songId = screen.songId.takeIf { it > 0 },
                             appViewModel = appViewModel,
                             onBack = appViewModel::navigateBack,
                             onNavigateToStructure = { id ->
@@ -138,8 +134,8 @@ private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Scre
 
                     is AppViewModel.Screen.StructureEditor ->
                         StructureEditorScreen(
-                            songId = s.songId,
-                            variantId = s.variantId,
+                            songId = screen.songId,
+                            variantId = screen.variantId,
                             context = appViewModel.context,
                             metronomeEngine = appViewModel.metronomeEngine,
                             onBack = appViewModel::navigateBack
@@ -202,6 +198,13 @@ private fun BottomAppBar(
     currentScreen: AppViewModel.Screen,
     darkTheme: Boolean
 ) {
+    val navItems = listOf(
+        NavItem(Res.string.nav_songs,     Icons.Default.Home,         AppViewModel.Screen.SongLibrary),
+        NavItem(Res.string.nav_setlists,  Icons.AutoMirrored.Filled.List, AppViewModel.Screen.Setlists),
+        NavItem(Res.string.nav_metronome, Icons.Default.PlayArrow,    AppViewModel.Screen.Metronome),
+        NavItem(null,                    Icons.Default.MoreVert,     AppViewModel.Screen.Settings), // Нет текста для настроек
+    )
+
     Surface(
         color = if (darkTheme) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.8f),
         tonalElevation = 0.dp
@@ -262,14 +265,15 @@ private fun BottomAppBar(
                             ) {
                                 Icon(
                                     item.icon,
-                                    contentDescription = item.label ?: "More",
+                                    contentDescription = item.labelRes?.let { stringResource(it) } ?: "Settings",
                                     tint = if (selected) MaterialTheme.colorScheme.primary else Color.Gray
                                 )
                             }
-                            item.label?.let {
+                            
+                            item.labelRes?.let { res ->
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = it,
+                                    text = stringResource(res),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (selected) MaterialTheme.colorScheme.primary else Color.Gray,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
