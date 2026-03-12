@@ -40,7 +40,8 @@ class AppViewModel(
     private val backStack = ArrayDeque<Screen>()
 
     val songLibraryViewModel by lazy { SongLibraryViewModel(context.songService(), context.variantService()) }
-    val setlistViewModel     by lazy { 
+    
+    val setlistViewModel by lazy { 
         SetlistViewModel(
             context.setlistService(), 
             context.songService(),
@@ -48,7 +49,10 @@ class AppViewModel(
             context.variantService(),
             context.exportService(),
             context.settingsService()
-        ) 
+        ).also { 
+            // Связываем с библиотекой песен, чтобы обновлять её после импорта
+            it.songLibraryViewModel = songLibraryViewModel 
+        } 
     }
     
     val metronomeViewModel   by lazy { MetronomeViewModel(context.metronomeService(), metronomeEngine) }
@@ -65,6 +69,9 @@ class AppViewModel(
         _isDarkTheme.value = context.settingsService().getBoolean("app.isDarkTheme", true)
         _fontScale.value = context.settingsService().getSetting("app.fontScale", "1.0").toFloat()
         _language.value = context.settingsService().getSetting("app.language", "en")
+        
+        // Предварительная инициализация связей
+        setlistViewModel.loadSetlists()
     }
 
     fun toggleTheme() {

@@ -55,6 +55,10 @@ class SetlistViewModel(
     private val _detailState = MutableStateFlow(SetlistDetailState())
     val detailState: StateFlow<SetlistDetailState> = _detailState.asStateFlow()
 
+    // Канал для уведомлений UI (Snackbar)
+    private val _toastEvent = MutableSharedFlow<String>()
+    val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
+
     init { loadSetlists() }
 
     fun loadSetlists() {
@@ -435,8 +439,12 @@ class SetlistViewModel(
                 .onSuccess { json ->
                     val fileName = "BandAssistant_FULL_BACKUP_${getCurrentDateString()}.json"
                     fileHandler.saveFile(fileName, json, "application/json")
+                    _toastEvent.emit("Backup saved: $fileName")
                 }
-                .onFailure { e -> _listState.update { it.copy(error = "Backup failed: ${e.message}") } }
+                .onFailure { e -> 
+                    _listState.update { it.copy(error = "Backup failed: ${e.message}") } 
+                    _toastEvent.emit("Backup failed!")
+                }
         }
     }
 
@@ -447,11 +455,17 @@ class SetlistViewModel(
                     runCatching { exportService.importFromJson(json) }
                         .onSuccess { 
                             loadSetlists() 
-                            songLibraryViewModel?.refresh() // Обновляем библиотеку
+                            songLibraryViewModel?.refresh() 
                             _listState.update { it.copy(error = null) } 
+                            _toastEvent.emit("Import successful!")
                         }
-                        .onFailure { e -> _listState.update { it.copy(error = "Import failed: ${e.message}") } }
+                        .onFailure { e -> 
+                            _listState.update { it.copy(error = "Import failed: ${e.message}") } 
+                            _toastEvent.emit("Import failed: ${e.message}")
+                        }
                 }
+            } else {
+                scope.launch { _toastEvent.emit("No file selected") }
             }
         }
     }

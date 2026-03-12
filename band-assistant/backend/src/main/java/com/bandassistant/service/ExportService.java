@@ -4,11 +4,14 @@ import com.bandassistant.domain.*;
 import com.fasterxml.jackson.annotation.*;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.*;
 
 public class ExportService {
+    private static final Logger logger = LoggerFactory.getLogger(ExportService.class);
 
     private final SongService songService;
     private final SetlistService setlistService;
@@ -18,19 +21,24 @@ public class ExportService {
 
     // Гибкие DTO для импорта (поля могут отсутствовать в JSON)
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SongDto(String title, String artist, Integer bpm, String key, String notes) {}
+    public record SongDto(Long id, String title, String artist, Integer bpm, String key, String notes) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SectionDto(SongSection.SectionType type, String label, Integer measureCount, Integer tsNumerator, Integer tsDenominator, String lyrics, String notes) {}
+    public record SectionDto(JsonNode type, String label, Integer measureCount, Integer tsNumerator, Integer tsDenominator, String lyrics, String notes) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SongExportDto(SongDto song, List<SectionDto> sections, List<SongVariant> variants) {}
+    public record VariantDto(Long id, String name, Integer bpmOverride, String keyOverride, String notes, String structureJson) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SongExportDto(SongDto song, List<SectionDto> sections, List<VariantDto> variants) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record FullExportDto(List<SongExportDto> songs, List<SetlistExportDto> setlists) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SetlistExportDto(String name, String eventDate, String venue, String notes, List<SetlistItem> items, List<SongExportDto> includedSongs) {}
+
+    private record SongImportResult(long songId, Map<Long, Long> variantIdMap) {}
 
     public ExportService(SongService songService, SetlistService setlistService, 
                          StructureService structureService, VariantService variantService) {
@@ -95,61 +103,200 @@ public class ExportService {
     }
 
     public void importFromJson(String json) throws IOException {
-        JsonNode root = objectMapper.readTree(json);
-        if (root.has("songs")) {
-            FullExportDto data = objectMapper.readValue(json, FullExportDto.class);
-            importFullData(data);
-        } else {
-            SetlistExportDto setlistData = objectMapper.readValue(json, SetlistExportDto.class);
-            importSingleSetlist(setlistData);
+        logger.info("Starting import from JSON. Size: {}", json.length());
+        try {
+            JsonNode root = objectMapper.readTree(json);
+            if (root.has("songs")) {
+                FullExportDto data = objectMapper.readValue(json, FullExportDto.class);
+                importFullData(data);
+            } else if (root.has("name") || root.has("includedSongs")) {
+                SetlistExportDto setlistData = objectMapper.readValue(json, SetlistExportDto.class);
+                importSingleSetlist(setlistData);
+            } else {
+                throw new IOException("Unknown JSON structure: missing 'songs' or 'name' fields");
+            }
+        } catch (Exception e) {
+            logger.error("Global import failure", e);
+            throw new IOException("Import failed: " + e.getMessage(), e);
         }
     }
 
     private void importFullData(FullExportDto data) {
+        Map<Long, SongImportResult> songResults = new HashMap<>();
         if (data.songs() != null) {
             for (SongExportDto se : data.songs()) {
-                importSongDto(se);
+                try {
+                    var result = importSongDto(se);
+                    if (se.song().id() != null) {
+                        songResults.put(se.song().id(), result);
+                    }
+                } catch (Exception e) {
+                    logger.error("Failed to import song '{}': {}", se.song().title(), e.getMessage());
+                }
+            }
+        }
+        
+        if (data.setlists() != null) {
+            for (SetlistExportDto sd : data.setlists()) {
+                try {
+                    importSetlistWithMapping(sd, songResults);
+                } catch (Exception e) {
+                    logger.error("Failed to import setlist '{}': {}", sd.name(), e.getMessage());
+                }
             }
         }
     }
 
     private void importSingleSetlist(SetlistExportDto data) {
+        Map<Long, SongImportResult> songResults = new HashMap<>();
         if (data.includedSongs() != null) {
             for (SongExportDto se : data.includedSongs()) {
-                importSongDto(se);
+                try {
+                    var result = importSongDto(se);
+                    if (se.song().id() != null) {
+                        songResults.put(se.song().id(), result);
+                    }
+                } catch (Exception e) {
+                    logger.error("Failed to import included song '{}': {}", se.song().title(), e.getMessage());
+                }
             }
         }
-        setlistService.createSetlist(Setlist.create(data.name(), null, data.venue()));
+        try {
+            importSetlistWithMapping(data, songResults);
+        } catch (Exception e) {
+            logger.error("Failed to import single setlist '{}': {}", data.name(), e.getMessage());
+        }
     }
 
-    private long importSongDto(SongExportDto se) {
+    private void importSetlistWithMapping(SetlistExportDto data, Map<Long, SongImportResult> songResults) {
+        if (data.name() == null || data.name().isBlank()) return;
+        
+        Setlist setlist = setlistService.createSetlist(Setlist.create(data.name(), null, data.venue()));
+        
+        if (data.items() != null) {
+            for (SetlistItem item : data.items()) {
+                try {
+                    if (item.itemType() == SetlistItem.ItemType.SONG) {
+                        SongImportResult res = songResults.get(item.songId());
+                        if (res != null && res.songId() > 0) {
+                            Long newVariantId = item.variantId() != null ? res.variantIdMap().get(item.variantId()) : null;
+                            setlistService.addSongToSetlist(setlist.id(), res.songId(), newVariantId);
+                        }
+                    } else {
+                        setlistService.addLabelToSetlist(setlist.id(), item.performanceNotes());
+                    }
+                } catch (Exception e) {
+                    logger.error("Failed to add item to setlist: {}", e.getMessage());
+                }
+            }
+        }
+    }
+
+    private Integer normalizeBpm(Integer bpm) {
+        if (bpm == null || bpm < 20 || bpm > 300) return null;
+        return bpm;
+    }
+
+    private SongSection.SectionType parseSectionType(JsonNode node) {
+        if (node == null || node.isNull()) return new SongSection.SectionType.Verse();
+        
+        // Если это просто строка (старый формат)
+        if (node.isTextual()) {
+            return SongSection.SectionType.fromKey(node.asText());
+        }
+        
+        // Если это объект (новый формат)
+        if (node.isObject()) {
+            if (node.has("@type")) {
+                try {
+                    return objectMapper.treeToValue(node, SongSection.SectionType.class);
+                } catch (Exception e) {
+                    logger.warn("Failed to parse SectionType from object with @type: {}", e.getMessage());
+                }
+            }
+            // Если @type нет, но есть поле key или name
+            if (node.has("key")) return SongSection.SectionType.fromKey(node.get("key").asText());
+        }
+        
+        return new SongSection.SectionType.Verse();
+    }
+
+    private SongImportResult importSongDto(SongExportDto se) {
         var s = se.song();
+        if (s.title() == null || s.title().isBlank()) return new SongImportResult(0, Collections.emptyMap());
+
+        Integer bpm = normalizeBpm(s.bpm());
+
         var existing = songService.searchSongs(s.title());
         Song songToUse = null;
         for (var ex : existing) {
-            if (ex.title().equalsIgnoreCase(s.title())) {
+            if (ex.title().equalsIgnoreCase(s.title()) && 
+                (s.artist() == null || s.artist().isBlank() || Objects.equals(ex.artist(), s.artist()))) {
                 songToUse = ex;
                 break;
             }
         }
 
+        Map<Long, Long> variantIdMap = new HashMap<>();
+
         if (songToUse == null) {
-            songToUse = songService.createSong(s.title(), s.artist(), s.bpm(), s.key(), s.notes());
-            if (se.sections() != null) {
-                List<SongSection> importedSections = new ArrayList<>();
-                for (int i = 0; i < se.sections().size(); i++) {
-                    SectionDto sec = se.sections().get(i);
-                    importedSections.add(new SongSection(
-                        0, songToUse.id(), sec.type(), sec.label(), i, 
-                        sec.measureCount() != null ? sec.measureCount() : 8, 
-                        sec.tsNumerator() != null ? sec.tsNumerator() : 4, 
-                        sec.tsDenominator() != null ? sec.tsDenominator() : 4,
-                        null, sec.lyrics(), sec.notes()
-                    ));
+            try {
+                songToUse = songService.createSong(s.title(), s.artist(), bpm, s.key(), s.notes());
+            } catch (DuplicateSongException e) {
+                songToUse = e.getExistingSong();
+            } catch (Exception e) {
+                logger.error("Error creating song {}: {}", s.title(), e.getMessage());
+                return new SongImportResult(0, Collections.emptyMap());
+            }
+            
+            if (se.sections() != null && songToUse != null && songToUse.id() > 0) {
+                try {
+                    List<SongSection> importedSections = new ArrayList<>();
+                    for (int i = 0; i < se.sections().size(); i++) {
+                        SectionDto sec = se.sections().get(i);
+                        importedSections.add(new SongSection(
+                            0, songToUse.id(), parseSectionType(sec.type()), sec.label(), i,
+                            sec.measureCount() != null ? sec.measureCount() : 8, 
+                            sec.tsNumerator() != null ? sec.tsNumerator() : 4, 
+                            sec.tsDenominator() != null ? sec.tsDenominator() : 4,
+                            null, sec.lyrics(), sec.notes()
+                        ));
+                    }
+                    structureService.overwriteStructure(songToUse.id(), null, importedSections);
+                } catch (Exception e) {
+                    logger.error("Failed to save structure for song '{}'", s.title(), e);
                 }
-                structureService.overwriteStructure(songToUse.id(), null, importedSections);
             }
         }
-        return songToUse.id();
+
+        if (songToUse != null && songToUse.id() > 0) {
+            var existingVariants = variantService.getVariantsForSong(songToUse.id());
+            if (se.variants() != null) {
+                for (VariantDto v : se.variants()) {
+                    try {
+                        long targetVariantId = 0;
+                        for (var ev : existingVariants) {
+                            if (ev.name().equalsIgnoreCase(v.name())) {
+                                targetVariantId = ev.id();
+                                break;
+                            }
+                        }
+                        if (targetVariantId == 0) {
+                            SongVariant variant = SongVariant.create(songToUse.id(), v.name())
+                                .withBpmOverride(normalizeBpm(v.bpmOverride()))
+                                .withKeyOverride(v.keyOverride())
+                                .withNotes(v.notes())
+                                .withStructure(v.structureJson());
+                            targetVariantId = variantService.saveVariant(variant).id();
+                        }
+                        if (v.id() != null) variantIdMap.put(v.id(), targetVariantId);
+                    } catch (Exception e) {
+                        logger.error("Failed to import variant '{}' for song '{}'", v.name(), s.title());
+                    }
+                }
+            }
+        }
+
+        return new SongImportResult(songToUse != null ? songToUse.id() : 0, variantIdMap);
     }
 }

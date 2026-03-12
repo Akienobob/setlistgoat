@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.bandassistant.viewmodel.AppViewModel
 import org.jetbrains.compose.resources.stringResource
 import bandassistant.composeapp.generated.resources.*
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,6 +33,13 @@ fun SettingsScreen(appViewModel: AppViewModel) {
     
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    // Подписка на события уведомлений от ViewModel
+    LaunchedEffect(Unit) {
+        appViewModel.setlistViewModel.toastEvent.collectLatest { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     var showAuthor by remember { mutableStateOf(settingsService.getBoolean("report.showAuthor", true)) }
     var showBpm by remember { mutableStateOf(settingsService.getBoolean("report.showBpm", true)) }
@@ -105,7 +113,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                         
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                         
-                        // Убраны вычисления процентов из кода, используется чистая строка из ресурсов
                         Text(stringResource(Res.string.settings_font_scale), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         Slider(
                             value = fontScale,
@@ -145,15 +152,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
 
                 SettingsCard {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        if (!isReportsExpanded) {
-                            Text(
-                                "...",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
-                        }
-
                         AnimatedVisibility(visible = isReportsExpanded) {
                             Column(modifier = Modifier.padding(bottom = 8.dp)) {
                                 ReportSettingToggle(stringResource(Res.string.artist), showAuthor) { 
@@ -209,9 +207,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                         TextButton(
                             onClick = { 
                                 appViewModel.setlistViewModel.backupAll(appViewModel.fileHandler)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("Export started...")
-                                }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -222,9 +217,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                         TextButton(
                             onClick = { 
                                 appViewModel.setlistViewModel.importData(appViewModel.fileHandler)
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("Select JSON file to import")
-                                }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -236,18 +228,30 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                 }
             }
 
-            // About Section - Теперь полностью локализована
+            // About Section
             item {
                 SettingsSectionTitle(stringResource(Res.string.settings_about))
                 SettingsCard {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(Res.string.settings_version, "1.0.0"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(Res.string.settings_about_description),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        // Добавленная версия в самой секции "О проекте"
+                        Text(
+                            text = "Version 1.0.0",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                        Text(
+                            text = "Build: 2025.03.12 (Stable)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                         )
                     }
                 }
@@ -263,7 +267,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
 private fun LanguageSelector(currentLanguage: String, onLanguageSelected: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     
-    // Triple(Флаг, Код для логики, Полное название для меню)
     val languages = listOf(
         Triple("🇺🇸", "en", "English"),
         Triple("🇩🇪", "de", "Deutsch"),
@@ -283,7 +286,6 @@ private fun LanguageSelector(currentLanguage: String, onLanguageSelected: (Strin
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    // ОСТАВЛЯЕМ ТОЛЬКО ФЛАГ ДЛЯ ЧИСТОТЫ (Код убран)
                     text = selected.first,
                     style = MaterialTheme.typography.titleMedium
                 )

@@ -23,6 +23,14 @@ public record SongSection(
         return new SongSection(0, songId, type, label, orderIndex, 8, 4, 4, null, null, null);
     }
 
+    public SongSection withId(long id) {
+        return new SongSection(id, songId, type, label, orderIndex, measureCount, tsNumerator, tsDenominator, keyOverride, lyrics, notes);
+    }
+
+    public SongSection withSongId(long songId) {
+        return new SongSection(id, songId, type, label, orderIndex, measureCount, tsNumerator, tsDenominator, keyOverride, lyrics, notes);
+    }
+
     public SongSection withOrderIndex(int orderIndex) {
         return new SongSection(id, songId, type, label, orderIndex, measureCount, tsNumerator, tsDenominator, keyOverride, lyrics, notes);
     }
@@ -67,12 +75,13 @@ public record SongSection(
         @JsonSubTypes.Type(value = SectionType.Solo.class, name = "Solo"),
         @JsonSubTypes.Type(value = SectionType.Instrumental.class, name = "Instrumental"),
         @JsonSubTypes.Type(value = SectionType.Outro.class, name = "Outro"),
+        @JsonSubTypes.Type(value = SectionType.Modulation.class, name = "Modulation"),
         @JsonSubTypes.Type(value = SectionType.Custom.class, name = "Custom")
     })
     public sealed interface SectionType
             permits SectionType.Intro, SectionType.Verse, SectionType.PreChorus,
                     SectionType.Chorus, SectionType.Bridge, SectionType.Solo,
-                    SectionType.Instrumental, SectionType.Outro, SectionType.Custom {
+                    SectionType.Instrumental, SectionType.Outro, SectionType.Modulation, SectionType.Custom {
 
         record Intro()      implements SectionType {}
         record Verse()      implements SectionType {}
@@ -82,6 +91,7 @@ public record SongSection(
         record Solo()       implements SectionType {}
         record Instrumental() implements SectionType {}
         record Outro()      implements SectionType {}
+        record Modulation() implements SectionType {}
         record Custom(String name) implements SectionType {}
 
         default String displayName() {
@@ -94,6 +104,7 @@ public record SongSection(
                 case Solo s       -> "Solo";
                 case Instrumental i -> "Instrumental";
                 case Outro o      -> "Outro";
+                case Modulation m -> "Modulation";
                 case Custom c     -> c.name();
             };
         }
@@ -108,6 +119,7 @@ public record SongSection(
                 case Solo s       -> "SOLO";
                 case Instrumental i -> "INSTRUMENTAL";
                 case Outro o      -> "OUTRO";
+                case Modulation m -> "MODULATION";
                 case Custom c     -> "CUSTOM:" + c.name();
             };
         }
@@ -122,6 +134,7 @@ public record SongSection(
                 case "SOLO"       -> new Solo();
                 case "INSTRUMENTAL" -> new Instrumental();
                 case "OUTRO"      -> new Outro();
+                case "MODULATION" -> new Modulation();
                 default -> {
                     if (key != null && key.startsWith("CUSTOM:")) {
                         yield new Custom(key.substring(7));

@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -385,7 +384,7 @@ private fun SectionCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SectionEditDialog(
     section: SongSection,
@@ -406,6 +405,9 @@ private fun SectionEditDialog(
         SongSection.SectionType.Verse(),
         SongSection.SectionType.Chorus(),
         SongSection.SectionType.Bridge(),
+        SongSection.SectionType.Solo(),
+        SongSection.SectionType.Instrumental(),
+        SongSection.SectionType.Modulation(),
         SongSection.SectionType.Outro(),
         SongSection.SectionType.Custom("Custom")
     )
@@ -417,8 +419,12 @@ private fun SectionEditDialog(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Text("Section Type", style = MaterialTheme.typography.labelMedium)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(sectionTypes) { t ->
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        sectionTypes.forEach { t ->
                             val isSelected = (t::class == type::class)
                             FilterChip(
                                 selected = isSelected,

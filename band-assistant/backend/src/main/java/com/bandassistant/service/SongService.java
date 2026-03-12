@@ -6,20 +6,39 @@ import com.bandassistant.repository.SongRepository;
 import com.bandassistant.repository.VariantRepository;
 import com.bandassistant.repository.SetlistRepository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 public class SongService {
 
     private final SongRepository songRepository;
     private final VariantRepository variantRepository;
     private final SetlistRepository setlistRepository;
+    private final List<Consumer<List<Song>>> listeners = new CopyOnWriteArrayList<>();
 
     public SongService(SongRepository songRepository, VariantRepository variantRepository, SetlistRepository setlistRepository) {
         this.songRepository = songRepository;
         this.variantRepository = variantRepository;
         this.setlistRepository = setlistRepository;
+    }
+
+    public void addListener(Consumer<List<Song>> listener) {
+        listeners.add(listener);
+    }
+
+    public void removeListener(Consumer<List<Song>> listener) {
+        listeners.remove(listener);
+    }
+
+    private void notifyListeners() {
+        List<Song> all = getAllSongs();
+        for (var listener : listeners) {
+            listener.accept(all);
+        }
     }
 
     public List<Song> getAllSongs() {
@@ -50,13 +69,16 @@ public class SongService {
         var defaultVariant = SongVariant.create(savedSong.id(), "Original");
         variantRepository.save(defaultVariant);
         
+        notifyListeners();
         return savedSong;
     }
 
     public Song updateSong(Song song) {
         getSongById(song.id());
         checkDuplicate(song.title(), song.artist(), song.bpm(), song.key(), true, song.id());
-        return songRepository.update(song);
+        var updated = songRepository.update(song);
+        notifyListeners();
+        return updated;
     }
 
     private void checkDuplicate(String title, String artist, Integer bpm, String key, boolean isUpdate, long currentId) {
@@ -87,5 +109,6 @@ public class SongService {
         // Удаляем песню изо всех сетлистов перед полным удалением
         setlistRepository.deleteItemsBySongId(id);
         songRepository.delete(id);
+        notifyListeners();
     }
 }

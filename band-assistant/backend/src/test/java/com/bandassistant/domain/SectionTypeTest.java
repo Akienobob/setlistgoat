@@ -19,6 +19,7 @@ class SectionTypeTest {
             Arguments.of(new SongSection.SectionType.Chorus(),     "CHORUS"),
             Arguments.of(new SongSection.SectionType.Bridge(),     "BRIDGE"),
             Arguments.of(new SongSection.SectionType.Solo(),       "SOLO"),
+            Arguments.of(new SongSection.SectionType.Instrumental(), "INSTRUMENTAL"),
             Arguments.of(new SongSection.SectionType.Outro(),      "OUTRO"),
             Arguments.of(new SongSection.SectionType.Custom("Fill"), "CUSTOM:Fill")
         );
@@ -38,22 +39,23 @@ class SectionTypeTest {
     }
 
     @Test
-    void fromKey_unknown_throws() {
-        assertThrows(IllegalArgumentException.class, () -> SongSection.SectionType.fromKey("INVALID"));
+    void fromKey_unknown_returnsVerseByDefault() {
+        assertInstanceOf(SongSection.SectionType.Verse.class, SongSection.SectionType.fromKey("INVALID"));
     }
 
     @Test
     void patternMatchingSwitch_isExhaustive() {
         SongSection.SectionType type = new SongSection.SectionType.Chorus();
         String result = switch (type) {
-            case SongSection.SectionType.Intro i      -> "intro";
-            case SongSection.SectionType.Verse v      -> "verse";
-            case SongSection.SectionType.PreChorus pc -> "pre-chorus";
-            case SongSection.SectionType.Chorus c     -> "chorus";
-            case SongSection.SectionType.Bridge b     -> "bridge";
-            case SongSection.SectionType.Solo s       -> "solo";
-            case SongSection.SectionType.Outro o      -> "outro";
-            case SongSection.SectionType.Custom c     -> c.name();
+            case SongSection.SectionType.Intro _        -> "intro";
+            case SongSection.SectionType.Verse _        -> "verse";
+            case SongSection.SectionType.PreChorus _    -> "pre-chorus";
+            case SongSection.SectionType.Chorus _       -> "chorus";
+            case SongSection.SectionType.Bridge _       -> "bridge";
+            case SongSection.SectionType.Solo _         -> "solo";
+            case SongSection.SectionType.Instrumental _ -> "instrumental";
+            case SongSection.SectionType.Outro _        -> "outro";
+            case SongSection.SectionType.Custom c       -> c.name();
         };
         assertEquals("chorus", result);
     }

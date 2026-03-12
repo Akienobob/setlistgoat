@@ -15,6 +15,7 @@
     <string name="section_solo">Соло</string>
     <string name="section_instrumental">Проигрыш</string>
     <string name="section_outro">Концовка</string>
+    <string name="section_modulation">Модуляция</string>
 
     <string name="action_save">Сохранить</string>
     <string name="action_cancel">Отмена</string>
@@ -39,7 +40,7 @@
     <string name="key">Тональность</string>
     <string name="notes">Заметки</string>
     <string name="delete_song_title">Удалить песню</string>
-    <string name="delete_song_confirmation">Удалить \"%1$s\"? Все варианты исполнения также будут удалены.</string>
+    <string name="delete_song_confirmation">Удалить &quot;%1$s&quot;? Все варианты исполнения также будут удалены.</string>
     <string name="variants_label">Варианты</string>
 
     <string name="tooltip_share_export">Поделиться или Экспорт</string>
@@ -84,7 +85,7 @@
     <string name="setlist_new_name">Название нового сетлиста</string>
     <string name="setlist_empty">Список сетлистов пуст. Создайте первый!</string>
     <string name="setlist_delete_title">Удалить сет-лист</string>
-    <string name="setlist_delete_confirm">Вы уверены, что хотите удалить \"%s\"?</string>
+    <string name="setlist_delete_confirm">Вы уверены, что хотите удалить &quot;%s&quot;?</string>
     <string name="setlist_total_time">Общее время: %s</string>
     <string name="setlist_add_song_hint">Поиск песен для добавления…</string>
     <string name="setlist_add_label">Добавить заголовок (Сет 1, Антракт…)</string>

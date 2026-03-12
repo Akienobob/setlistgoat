@@ -6,6 +6,8 @@ import com.bandassistant.repository.SongRepository;
 import com.bandassistant.repository.VariantRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +19,7 @@ import java.util.stream.IntStream;
  * Optimized for JSON storage within SongVariants.
  */
 public class StructureService {
+    private static final Logger logger = LoggerFactory.getLogger(StructureService.class);
 
     private final VariantRepository variantRepository;
     private final SongRepository songRepository;
@@ -64,10 +67,12 @@ public class StructureService {
             ? variantRepository.findById(variantId).orElseGet(() -> findDefaultVariant(songId))
             : findDefaultVariant(songId);
             
+        logger.info("Overwriting structure for songId: {}, variantId: {} (target variant: {})", songId, variantId, variant.id());
+
         // Переиндексируем перед сохранением
         List<SongSection> reindexed = new ArrayList<>();
         for (int i = 0; i < newSections.size(); i++) {
-            reindexed.add(newSections.get(i).withOrderIndex(i));
+            reindexed.add(newSections.get(i).withOrderIndex(i).withSongId(songId));
         }
         saveSectionsToVariant(variant, reindexed);
     }
@@ -120,14 +125,21 @@ public class StructureService {
     }
 
     private SongVariant findDefaultVariant(long songId) {
-        return variantRepository.findBySongId(songId).stream()
+        var variants = variantRepository.findBySongId(songId);
+        
+        // 1. Пытаемся найти Original
+        var original = variants.stream()
                 .filter(v -> v.name().equalsIgnoreCase("Original"))
-                .findFirst()
-                .orElseGet(() -> {
-                    var variants = variantRepository.findBySongId(songId);
-                    if (!variants.isEmpty()) return variants.get(0);
-                    return variantRepository.save(SongVariant.create(songId, "Original").withStructure("[]"));
-                });
+                .findFirst();
+        
+        if (original.isPresent()) return original.get();
+
+        // 2. Если Original нет, берем первый попавшийся
+        if (!variants.isEmpty()) return variants.get(0);
+        
+        // 3. Если вариантов вообще нет (странно, но бывает), создаем Original
+        logger.warn("No variants found for song {}, creating default Original", songId);
+        return variantRepository.save(SongVariant.create(songId, "Original").withStructure("[]"));
     }
 
     private List<SongSection> parseJson(String json) {
@@ -135,6 +147,7 @@ public class StructureService {
         try {
             return objectMapper.readValue(json, new TypeReference<List<SongSection>>() {});
         } catch (Exception e) {
+            logger.error("Failed to parse structure JSON: {}", json, e);
             return new ArrayList<>();
         }
     }
@@ -143,6 +156,7 @@ public class StructureService {
         try {
             String json = objectMapper.writeValueAsString(sections);
             variantRepository.update(variant.withStructure(json));
+            logger.info("Saved {} sections to variant id {}", sections.size(), variant.id());
         } catch (Exception e) {
             throw new RuntimeException("Failed to serialize song structure", e);
         }
