@@ -1,9 +1,12 @@
 package com.bandassistant.ui.screens.songs
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -254,6 +257,73 @@ fun SongEditorScreen(
                     }
                 }
 
+                // --- SMART DATA SECTION ---
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+                            Text(
+                                "SMART PARAMETERS", 
+                                style = MaterialTheme.typography.labelSmall, 
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 12.dp)
+                            )
+
+                            // Status Selection
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                StatusChip("READY", Color(0xFF4CAF50), form.status == "READY") { viewModel.onStatusChanged("READY") }
+                                StatusChip("REHEARSAL", Color(0xFFFFC107), form.status == "REHEARSAL") { viewModel.onStatusChanged("REHEARSAL") }
+                                StatusChip("DRAFT", Color(0xFFF44336), form.status == "DRAFT") { viewModel.onStatusChanged("DRAFT") }
+                            }
+
+                            Spacer(Modifier.height(20.dp))
+
+                            // Energy Slider
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Bolt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Drive/Energy: ${form.energyLevel}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Slider(
+                                value = form.energyLevel.toFloat(),
+                                onValueChange = { viewModel.onEnergyLevelChanged(it.toInt()) },
+                                valueRange = 1f..10f,
+                                steps = 8
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+
+                            // Duration Input
+                            OutlinedTextField(
+                                value = form.duration,
+                                onValueChange = viewModel::onDurationChanged,
+                                label = { Text("Duration (MM:SS)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("3:30") },
+                                leadingIcon = { Icon(Icons.Default.Timer, null) },
+                                trailingIcon = {
+                                    TooltipBox(
+                                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                        tooltip = { PlainTooltip { Text("Magic Calculate Duration") } },
+                                        state = rememberTooltipState()
+                                    ) {
+                                        IconButton(onClick = { /* TODO: Trigger Calculate */ }) {
+                                            Icon(Icons.Default.AutoFixHigh, "Magic Calc", tint = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
                 item {
                     Column {
                         OutlinedTextField(
@@ -334,8 +404,8 @@ fun SongEditorScreen(
                             VariantCard(
                                 variant = variant,
                                 onEdit = { editingVariant = variant },
-                                onDelete = { appViewModel.songLibraryViewModel.deleteVariant(variant.id(), songId) },
-                                onMakeMain = { appViewModel.songLibraryViewModel.promoteVariantToMain(variant) }
+                                onDelete = { viewModel.deleteVariant(variant.id()) },
+                                onMakeMain = { viewModel.promoteVariantToMain(variant) }
                             )
                         }
                     }
@@ -343,6 +413,40 @@ fun SongEditorScreen(
                 
                 item { Spacer(Modifier.height(32.dp)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(
+    label: String,
+    baseColor: Color,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (isSelected) baseColor else Color.Transparent,
+        border = if (isSelected) null else BorderStroke(1.dp, baseColor.copy(alpha = 0.5f)),
+        modifier = Modifier.height(32.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(if (isSelected) Color.White else baseColor, CircleShape)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (isSelected) Color.White else baseColor
+            )
         }
     }
 }
@@ -432,6 +536,13 @@ private fun VariantCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (variant.bpmOverride() != null) Badge { Text("${variant.bpmOverride()} BPM") }
                     if (variant.keyOverride() != null) Badge { Text(variant.keyOverride()!!) }
+                    if (variant.durationSeconds() != null) {
+                        val m = variant.durationSeconds()!! / 60
+                        val s = variant.durationSeconds()!! % 60
+                        Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) { 
+                            Text("${m}:${s.toString().padStart(2, '0')}") 
+                        }
+                    }
                 }
             }
             
@@ -456,6 +567,11 @@ private fun VariantEditDialog(
     var bpm by remember { mutableStateOf(variant.bpmOverride()?.toString() ?: "") }
     var key by remember { mutableStateOf(variant.keyOverride() ?: "") }
     var notes by remember { mutableStateOf(variant.notes() ?: "") }
+    var duration by remember {
+        val m = (variant.durationSeconds() ?: 0) / 60
+        val s = (variant.durationSeconds() ?: 0) % 60
+        mutableStateOf(if (variant.durationSeconds() != null) "${m}:${s.toString().padStart(2, '0')}" else "")
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -485,6 +601,14 @@ private fun VariantEditDialog(
                     }
                 }
                 
+                OutlinedTextField(
+                    value = duration,
+                    onValueChange = { duration = it.filter { c -> c.isDigit() || c == ':' } },
+                    label = { Text("Duration (MM:SS)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Default.Timer, null) }
+                )
+                
                 Column {
                     OutlinedTextField(
                         value = notes, 
@@ -506,7 +630,15 @@ private fun VariantEditDialog(
         },
         confirmButton = {
             Button(onClick = {
-                onSave(variant.withBpmOverride(bpm.toIntOrNull()).withKeyOverride(key.ifBlank { null }).withNotes(notes.ifBlank { null }))
+                val durSec = try {
+                    val parts = duration.split(":")
+                    if (parts.size == 2) parts[0].toInt() * 60 + parts[1].toInt() else duration.toIntOrNull()
+                } catch (e: Exception) { null }
+                
+                onSave(variant.withBpmOverride(bpm.toIntOrNull())
+                    .withKeyOverride(key.ifBlank { null })
+                    .withNotes(notes.ifBlank { null })
+                    .withDuration(durSec))
             }) { Text(stringResource(Res.string.action_save)) }
         },
         dismissButton = {

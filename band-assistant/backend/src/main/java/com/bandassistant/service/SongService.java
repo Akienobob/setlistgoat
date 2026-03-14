@@ -111,4 +111,30 @@ public class SongService {
         songRepository.delete(id);
         notifyListeners();
     }
+
+    // --- Bulk Operations ---
+
+    public void deleteSongs(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return;
+        for (long id : ids) {
+            setlistRepository.deleteItemsBySongId(id);
+        }
+        songRepository.deleteMultiple(ids);
+        notifyListeners();
+    }
+
+    public void updateSongsStatus(List<Long> ids, String status) {
+        songRepository.updateStatusMultiple(ids, status);
+        notifyListeners();
+    }
+
+    public void updateSongsBpm(List<Long> ids, Integer bpm) {
+        songRepository.updateBpmMultiple(ids, bpm);
+        notifyListeners();
+    }
+
+    public void updateSongsKey(List<Long> ids, String key) {
+        songRepository.updateKeyMultiple(ids, key);
+        notifyListeners();
+    }
 }

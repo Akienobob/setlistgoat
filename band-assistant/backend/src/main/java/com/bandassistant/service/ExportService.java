@@ -19,24 +19,64 @@ public class ExportService {
     private final VariantService variantService;
     private final ObjectMapper objectMapper;
 
-    // Гибкие DTO для импорта (поля могут отсутствовать в JSON)
+    // Гибкие DTO для импорта с аннотациями для Android
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SongDto(Long id, String title, String artist, Integer bpm, String key, String notes) {}
+    public record SongDto(
+        @JsonProperty("id") Long id,
+        @JsonProperty("title") String title,
+        @JsonProperty("artist") String artist,
+        @JsonProperty("bpm") Integer bpm,
+        @JsonProperty("key") String key,
+        @JsonProperty("notes") String notes,
+        @JsonProperty("status") String status,
+        @JsonProperty("energyLevel") Integer energyLevel,
+        @JsonProperty("durationSeconds") Integer durationSeconds
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SectionDto(JsonNode type, String label, Integer measureCount, Integer tsNumerator, Integer tsDenominator, String lyrics, String notes) {}
+    public record SectionDto(
+        @JsonProperty("type") JsonNode type,
+        @JsonProperty("label") String label,
+        @JsonProperty("measureCount") Integer measureCount,
+        @JsonProperty("tsNumerator") Integer tsNumerator,
+        @JsonProperty("tsDenominator") Integer tsDenominator,
+        @JsonProperty("lyrics") String lyrics,
+        @JsonProperty("notes") String notes
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record VariantDto(Long id, String name, Integer bpmOverride, String keyOverride, String notes, String structureJson) {}
+    public record VariantDto(
+        @JsonProperty("id") Long id,
+        @JsonProperty("name") String name,
+        @JsonProperty("bpmOverride") Integer bpmOverride,
+        @JsonProperty("keyOverride") String keyOverride,
+        @JsonProperty("notes") String notes,
+        @JsonProperty("structureJson") String structureJson,
+        @JsonProperty("durationSeconds") Integer durationSeconds
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SongExportDto(SongDto song, List<SectionDto> sections, List<VariantDto> variants) {}
+    public record SongExportDto(
+        @JsonProperty("song") SongDto song,
+        @JsonProperty("sections") List<SectionDto> sections,
+        @JsonProperty("variants") List<VariantDto> variants
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record FullExportDto(List<SongExportDto> songs, List<SetlistExportDto> setlists) {}
+    public record FullExportDto(
+        @JsonProperty("songs") List<SongExportDto> songs,
+        @JsonProperty("setlists") List<SetlistExportDto> setlists
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record SetlistExportDto(String name, String eventDate, String venue, String notes, List<SetlistItem> items, List<SongExportDto> includedSongs) {}
+    public record SetlistExportDto(
+        @JsonProperty("name") String name,
+        @JsonProperty("eventDate") String eventDate,
+        @JsonProperty("venue") String venue,
+        @JsonProperty("notes") String notes,
+        @JsonProperty("items") List<SetlistItem> items,
+        @JsonProperty("includedSongs") List<SongExportDto> includedSongs
+    ) {}
 
     private record SongImportResult(long songId, Map<Long, Long> variantIdMap) {}
 
@@ -106,14 +146,29 @@ public class ExportService {
         logger.info("Starting import from JSON. Size: {}", json.length());
         try {
             JsonNode root = objectMapper.readTree(json);
-            if (root.has("songs")) {
+            
+            if (root.isArray()) {
+                // Support for Array of songs
+                for (JsonNode node : root) {
+                    try {
+                        SongExportDto se = objectMapper.treeToValue(node, SongExportDto.class);
+                        importSongDto(se);
+                    } catch (Exception e) {
+                        logger.error("Failed to import song from array element: {}", e.getMessage());
+                    }
+                }
+            } else if (root.has("songs")) {
                 FullExportDto data = objectMapper.readValue(json, FullExportDto.class);
                 importFullData(data);
+            } else if (root.has("song")) {
+                // Support for single song import
+                SongExportDto singleSong = objectMapper.readValue(json, SongExportDto.class);
+                importSongDto(singleSong);
             } else if (root.has("name") || root.has("includedSongs")) {
                 SetlistExportDto setlistData = objectMapper.readValue(json, SetlistExportDto.class);
                 importSingleSetlist(setlistData);
             } else {
-                throw new IOException("Unknown JSON structure: missing 'songs' or 'name' fields");
+                throw new IOException("Unknown JSON structure: missing 'songs', 'song' or 'name' fields");
             }
         } catch (Exception e) {
             logger.error("Global import failure", e);
@@ -193,37 +248,28 @@ public class ExportService {
     }
 
     private Integer normalizeBpm(Integer bpm) {
-        if (bpm == null || bpm < 20 || bpm > 300) return null;
+        if (bpm == null || bpm < 20 || bpm > 1000) return null;
         return bpm;
     }
 
     private SongSection.SectionType parseSectionType(JsonNode node) {
         if (node == null || node.isNull()) return new SongSection.SectionType.Verse();
+        if (node.isTextual()) return SongSection.SectionType.fromKey(node.asText());
         
-        // Если это просто строка (старый формат)
-        if (node.isTextual()) {
-            return SongSection.SectionType.fromKey(node.asText());
-        }
-        
-        // Если это объект (новый формат)
         if (node.isObject()) {
             if (node.has("@type")) {
                 try {
                     return objectMapper.treeToValue(node, SongSection.SectionType.class);
-                } catch (Exception e) {
-                    logger.warn("Failed to parse SectionType from object with @type: {}", e.getMessage());
-                }
+                } catch (Exception e) {}
             }
-            // Если @type нет, но есть поле key или name
             if (node.has("key")) return SongSection.SectionType.fromKey(node.get("key").asText());
         }
-        
         return new SongSection.SectionType.Verse();
     }
 
     private SongImportResult importSongDto(SongExportDto se) {
         var s = se.song();
-        if (s.title() == null || s.title().isBlank()) return new SongImportResult(0, Collections.emptyMap());
+        if (s == null || s.title() == null || s.title().isBlank()) return new SongImportResult(0, Collections.emptyMap());
 
         Integer bpm = normalizeBpm(s.bpm());
 
@@ -241,7 +287,14 @@ public class ExportService {
 
         if (songToUse == null) {
             try {
+                // Initial creation
                 songToUse = songService.createSong(s.title(), s.artist(), bpm, s.key(), s.notes());
+                // Update with smart fields
+                songToUse = songService.updateSong(songToUse
+                    .withStatus(s.status() != null ? s.status() : "READY")
+                    .withEnergyLevel(s.energyLevel() != null ? s.energyLevel() : 5)
+                    .withDuration(s.durationSeconds())
+                );
             } catch (DuplicateSongException e) {
                 songToUse = e.getExistingSong();
             } catch (Exception e) {
@@ -286,7 +339,8 @@ public class ExportService {
                                 .withBpmOverride(normalizeBpm(v.bpmOverride()))
                                 .withKeyOverride(v.keyOverride())
                                 .withNotes(v.notes())
-                                .withStructure(v.structureJson());
+                                .withStructure(v.structureJson())
+                                .withDuration(v.durationSeconds());
                             targetVariantId = variantService.saveVariant(variant).id();
                         }
                         if (v.id() != null) variantIdMap.put(v.id(), targetVariantId);

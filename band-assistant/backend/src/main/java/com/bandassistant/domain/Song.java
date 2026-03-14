@@ -1,7 +1,6 @@
 package com.bandassistant.domain;
 
 import java.time.Instant;
-import java.util.List;
 
 public record Song(
         long id,
@@ -10,6 +9,9 @@ public record Song(
         Integer bpm,
         String key,
         String notes,
+        String status,
+        Integer energyLevel,
+        Integer durationSeconds,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -21,14 +23,20 @@ public record Song(
         }
     }
 
+    /**
+     * Legacy factory for backward compatibility with existing code.
+     */
     public static Song create(String title, String artist, Integer bpm, String key, String notes) {
         var now = Instant.now();
-        return new Song(0, title, artist, bpm, key, notes, now, now);
+        return new Song(0, title, artist, bpm, key, notes, "READY", 5, null, now, now);
     }
 
-    public Song withTitle(String title)   { return new Song(id, title, artist, bpm, key, notes, createdAt, Instant.now()); }
-    public Song withArtist(String artist) { return new Song(id, title, artist, bpm, key, notes, createdAt, Instant.now()); }
-    public Song withBpm(Integer bpm)      { return new Song(id, title, artist, bpm, key, notes, createdAt, Instant.now()); }
-    public Song withKey(String key)       { return new Song(id, title, artist, bpm, key, notes, createdAt, Instant.now()); }
-    public Song withNotes(String notes)   { return new Song(id, title, artist, bpm, key, notes, createdAt, Instant.now()); }
+    public Song withTitle(String title)           { return new Song(id, title, artist, bpm, key, notes, status, energyLevel, durationSeconds, createdAt, Instant.now()); }
+    public Song withArtist(String artist)         { return new Song(id, title, artist, bpm, key, notes, status, energyLevel, durationSeconds, createdAt, Instant.now()); }
+    public Song withBpm(Integer bpm)              { return new Song(id, title, artist, bpm, key, notes, status, energyLevel, durationSeconds, createdAt, Instant.now()); }
+    public Song withKey(String key)               { return new Song(id, title, artist, bpm, key, notes, status, energyLevel, durationSeconds, createdAt, Instant.now()); }
+    public Song withNotes(String notes)           { return new Song(id, title, artist, bpm, key, notes, status, energyLevel, durationSeconds, createdAt, Instant.now()); }
+    public Song withStatus(String status)         { return new Song(id, title, artist, bpm, key, notes, status, energyLevel, durationSeconds, createdAt, Instant.now()); }
+    public Song withEnergyLevel(Integer energy)   { return new Song(id, title, artist, bpm, key, notes, status, energy, durationSeconds, createdAt, Instant.now()); }
+    public Song withDuration(Integer seconds)     { return new Song(id, title, artist, bpm, key, notes, status, energyLevel, seconds, createdAt, Instant.now()); }
 }

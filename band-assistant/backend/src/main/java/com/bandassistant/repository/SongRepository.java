@@ -5,8 +5,10 @@ import com.bandassistant.infrastructure.db.JdbcHelper;
 import com.bandassistant.infrastructure.db.RowMapper;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public class SongRepository {
 
@@ -20,10 +22,18 @@ public class SongRepository {
         
         String key = rs.getString("key");
         String notes = rs.getString("notes");
+        String status = rs.getString("status");
+        
+        int energyVal = rs.getInt("energy_level");
+        Integer energy = rs.wasNull() ? 5 : energyVal; // Default 5 if null
+        
+        int durationVal = rs.getInt("duration_seconds");
+        Integer duration = rs.wasNull() ? null : durationVal;
+
         Instant createdAt = Instant.ofEpochMilli(rs.getLong("created_at"));
         Instant updatedAt = Instant.ofEpochMilli(rs.getLong("updated_at"));
         
-        return new Song(id, title, artist, bpm, key, notes, createdAt, updatedAt);
+        return new Song(id, title, artist, bpm, key, notes, status, energy, duration, createdAt, updatedAt);
     };
 
     private final JdbcHelper jdbc;
@@ -36,6 +46,13 @@ public class SongRepository {
         return jdbc.query(
             "SELECT * FROM songs ORDER BY title COLLATE NOCASE",
             ROW_MAPPER
+        );
+    }
+
+    public List<Long> findAllIds() {
+        return jdbc.query(
+            "SELECT id FROM songs",
+            rs -> rs.getLong("id")
         );
     }
 
@@ -79,10 +96,11 @@ public class SongRepository {
 
     public Song save(Song song) {
         var id = jdbc.insert("""
-            INSERT INTO songs (title, artist, bpm, key, notes, created_at, updated_at) 
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO songs (title, artist, bpm, key, notes, status, energy_level, duration_seconds, created_at, updated_at) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             song.title(), song.artist(), song.bpm(), song.key(), song.notes(),
+            song.status(), song.energyLevel(), song.durationSeconds(),
             song.createdAt().toEpochMilli(), song.updatedAt().toEpochMilli()
         );
         return findById(id).orElseThrow();
@@ -91,10 +109,11 @@ public class SongRepository {
     public Song update(Song song) {
         jdbc.update("""
             UPDATE songs 
-            SET title = ?, artist = ?, bpm = ?, key = ?, notes = ?, updated_at = ? 
+            SET title = ?, artist = ?, bpm = ?, key = ?, notes = ?, status = ?, energy_level = ?, duration_seconds = ?, updated_at = ? 
             WHERE id = ?
             """,
             song.title(), song.artist(), song.bpm(), song.key(), song.notes(),
+            song.status(), song.energyLevel(), song.durationSeconds(),
             Instant.now().toEpochMilli(), song.id()
         );
         return findById(song.id()).orElseThrow();
@@ -102,5 +121,43 @@ public class SongRepository {
 
     public void delete(long id) {
         jdbc.update("DELETE FROM songs WHERE id = ?", id);
+    }
+
+    // --- Bulk Operations ---
+
+    public void deleteMultiple(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return;
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        jdbc.update("DELETE FROM songs WHERE id IN (" + placeholders + ")", ids.toArray());
+    }
+
+    public void updateStatusMultiple(List<Long> ids, String status) {
+        if (ids == null || ids.isEmpty()) return;
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Object[] params = new Object[ids.size() + 1];
+        params[0] = status;
+        for (int i = 0; i < ids.size(); i++) params[i + 1] = ids.get(i);
+        
+        jdbc.update("UPDATE songs SET status = ?, updated_at = " + Instant.now().toEpochMilli() + " WHERE id IN (" + placeholders + ")", params);
+    }
+
+    public void updateBpmMultiple(List<Long> ids, Integer bpm) {
+        if (ids == null || ids.isEmpty()) return;
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Object[] params = new Object[ids.size() + 1];
+        params[0] = bpm;
+        for (int i = 0; i < ids.size(); i++) params[i + 1] = ids.get(i);
+        
+        jdbc.update("UPDATE songs SET bpm = ?, updated_at = " + Instant.now().toEpochMilli() + " WHERE id IN (" + placeholders + ")", params);
+    }
+
+    public void updateKeyMultiple(List<Long> ids, String key) {
+        if (ids == null || ids.isEmpty()) return;
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Object[] params = new Object[ids.size() + 1];
+        params[0] = key;
+        for (int i = 0; i < ids.size(); i++) params[i + 1] = ids.get(i);
+        
+        jdbc.update("UPDATE songs SET key = ?, updated_at = " + Instant.now().toEpochMilli() + " WHERE id IN (" + placeholders + ")", params);
     }
 }

@@ -56,19 +56,37 @@ public class DatabaseConfig {
     public void initSchema(JdbcHelper jdbc) {
         enableForeignKeys(jdbc);
         createSongsTable(jdbc);
-        // Таблица song_sections УДАЛЕНА. Теперь всё в JSON внутри вариантов.
         createSongVariantsTable(jdbc);
         createSetlistsTable(jdbc);
         createSetlistItemsTable(jdbc);
         createSettingsTable(jdbc);
         
-        // Миграция для старых баз
+        // --- Migrations for existing databases ---
+        
+        // Migration: Setlist Item Types (Labels support)
         try {
             jdbc.execute("ALTER TABLE setlist_items ADD COLUMN item_type TEXT DEFAULT 'SONG'");
         } catch (Exception e) {}
 
+        // Migration: JSON Structure in Variants
         try {
             jdbc.execute("ALTER TABLE song_variants ADD COLUMN structure_json TEXT DEFAULT '[]'");
+        } catch (Exception e) {}
+
+        // Migration: Smart Setlist Fields (Status, Energy, Duration)
+        try {
+            jdbc.execute("ALTER TABLE songs ADD COLUMN status TEXT DEFAULT 'READY'");
+        } catch (Exception e) {}
+        try {
+            jdbc.execute("ALTER TABLE songs ADD COLUMN energy_level INTEGER DEFAULT 5");
+        } catch (Exception e) {}
+        try {
+            jdbc.execute("ALTER TABLE songs ADD COLUMN duration_seconds INTEGER");
+        } catch (Exception e) {}
+        
+        // Variant specific duration
+        try {
+            jdbc.execute("ALTER TABLE song_variants ADD COLUMN duration_seconds INTEGER");
         } catch (Exception e) {}
     }
 
@@ -79,14 +97,17 @@ public class DatabaseConfig {
     private void createSongsTable(JdbcHelper jdbc) {
         jdbc.execute("""
             CREATE TABLE IF NOT EXISTS songs (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                title       TEXT    NOT NULL,
-                artist      TEXT,
-                bpm         INTEGER,
-                key         TEXT,
-                notes       TEXT,
-                created_at  INTEGER NOT NULL,
-                updated_at  INTEGER NOT NULL
+                id                INTEGER PRIMARY KEY AUTOINCREMENT,
+                title             TEXT    NOT NULL,
+                artist            TEXT,
+                bpm               INTEGER,
+                key               TEXT,
+                notes             TEXT,
+                status            TEXT    DEFAULT 'READY',
+                energy_level      INTEGER DEFAULT 5,
+                duration_seconds  INTEGER,
+                created_at        INTEGER NOT NULL,
+                updated_at        INTEGER NOT NULL
             )
             """);
     }
@@ -94,14 +115,15 @@ public class DatabaseConfig {
     private void createSongVariantsTable(JdbcHelper jdbc) {
         jdbc.execute("""
             CREATE TABLE IF NOT EXISTS song_variants (
-                id             INTEGER PRIMARY KEY AUTOINCREMENT,
-                song_id        INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
-                name           TEXT    NOT NULL,
-                bpm_override   INTEGER,
-                key_override   TEXT,
-                notes          TEXT,
-                structure_json TEXT DEFAULT '[]',
-                created_at     INTEGER NOT NULL
+                id                INTEGER PRIMARY KEY AUTOINCREMENT,
+                song_id           INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+                name              TEXT    NOT NULL,
+                bpm_override      INTEGER,
+                key_override      TEXT,
+                notes             TEXT,
+                structure_json    TEXT DEFAULT '[]',
+                duration_seconds  INTEGER,
+                created_at        INTEGER NOT NULL
             )
             """);
     }

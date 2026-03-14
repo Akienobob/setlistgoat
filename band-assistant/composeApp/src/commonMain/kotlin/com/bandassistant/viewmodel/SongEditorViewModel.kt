@@ -27,6 +27,9 @@ class SongEditorViewModel(
         val bpm: String = "",
         val key: String = "",
         val notes: String = "",
+        val status: String = "READY",
+        val energyLevel: Int = 5,
+        val duration: String = "", // MM:SS format
         val variants: List<SongVariant> = emptyList(),
         val allArtists: List<String> = emptyList(),
         val useAsDefaultArtist: Boolean = false,
@@ -40,6 +43,20 @@ class SongEditorViewModel(
     ) {
         val isValid get() = title.isNotBlank()
         val bpmInt  get() = bpm.toIntOrNull()
+        
+        val durationSeconds: Int? get() = try {
+            if (duration.isBlank()) null
+            else {
+                val parts = duration.split(":")
+                if (parts.size == 2) {
+                    val m = parts[0].toIntOrNull() ?: 0
+                    val s = parts[1].toIntOrNull() ?: 0
+                    m * 60 + s
+                } else {
+                    duration.toIntOrNull()
+                }
+            }
+        } catch (e: Exception) { null }
     }
 
     data class DuplicateWarning(
@@ -76,6 +93,13 @@ class SongEditorViewModel(
     fun onBpmChanged(v: String)    { _form.update { it.copy(bpm = v, duplicateWarning = null) } }
     fun onKeyChanged(v: String)    { _form.update { it.copy(key = v, duplicateWarning = null) } }
     fun onNotesChanged(v: String)  { _form.update { it.copy(notes = v) } }
+    fun onStatusChanged(v: String) { _form.update { it.copy(status = v) } }
+    fun onEnergyLevelChanged(v: Int) { _form.update { it.copy(energyLevel = v) } }
+    fun onDurationChanged(v: String) { 
+        // Allow digits and colon
+        val filtered = v.filter { it.isDigit() || it == ':' }
+        _form.update { it.copy(duration = filtered) } 
+    }
     
     fun onDefaultArtistToggled(enabled: Boolean) {
         _form.update { it.copy(useAsDefaultArtist = enabled) }
@@ -105,13 +129,27 @@ class SongEditorViewModel(
             _form.update { it.copy(isLoading = true, error = null, duplicateWarning = null) }
             runCatching {
                 val id = if (songId == null || songId <= 0) {
-                    val created = songService.createSong(f.title, f.artist.ifBlank { null }, f.bpmInt, f.key.ifBlank { null }, f.notes.ifBlank { null })
+                    val created = songService.createSong(
+                        f.title, 
+                        f.artist.ifBlank { null }, 
+                        f.bpmInt, 
+                        f.key.ifBlank { null }, 
+                        f.notes.ifBlank { null }
+                    )
+                    // After creating, we update with the new smart fields
+                    // (Or we could have updated SongService.createSong, but this is safer for now)
+                    songService.updateSong(
+                        created.withStatus(f.status)
+                            .withEnergyLevel(f.energyLevel)
+                            .withDuration(f.durationSeconds)
+                    )
                     created.id()
                 } else {
                     val existing = songService.getSongById(songId)
                     val updated = songService.updateSong(
                         existing.withTitle(f.title).withArtist(f.artist.ifBlank { null })
                             .withBpm(f.bpmInt).withKey(f.key.ifBlank { null }).withNotes(f.notes.ifBlank { null })
+                            .withStatus(f.status).withEnergyLevel(f.energyLevel).withDuration(f.durationSeconds)
                     )
                     updated.id()
                 }
@@ -152,6 +190,7 @@ class SongEditorViewModel(
                 val variantName = listOfNotNull(f.key.ifBlank { null }, f.bpm.ifBlank { null }).joinToString(" ").ifBlank { "Alternative" }
                 val variant = SongVariant.create(warning.existingSongId, variantName)
                     .withBpmOverride(f.bpmInt).withKeyOverride(f.key.ifBlank { null }).withNotes(f.notes.ifBlank { null })
+                    .withDuration(f.durationSeconds)
                 val saved = variantService.saveVariant(variant)
                 if (f.parsedSections.isNotEmpty()) saveParsedSectionsToVariant(warning.existingSongId, saved.id(), f.parsedSections)
             }.onSuccess { _form.update { it.copy(isLoading = false, isSaved = true) } }
@@ -193,19 +232,28 @@ class SongEditorViewModel(
         }
     }
 
+    private fun formatDuration(seconds: Int?): String {
+        if (seconds == null || seconds == 0) return ""
+        val m = seconds / 60
+        val s = seconds % 60
+        return "${m}:${s.toString().padStart(2, '0')}"
+    }
+
     fun promoteVariantToMain(variant: SongVariant) {
         val id = songId ?: return
         scope.launch {
             runCatching {
                 val song = songService.getSongById(id)
                 songService.updateSong(song.withBpm(variant.bpmOverride() ?: song.bpm())
-                    .withKey(variant.keyOverride() ?: song.key()).withNotes(variant.notes() ?: song.notes()))
+                    .withKey(variant.keyOverride() ?: song.key()).withNotes(variant.notes() ?: song.notes())
+                    .withDuration(variant.durationSeconds() ?: song.durationSeconds()))
                 
                 val allVariants = variantService.getVariantsForSong(id)
                 val original = allVariants.find { it.name().equals("Original", ignoreCase = true) }
                 
                 if (original != null) {
-                    variantService.updateVariant(original.withStructure(variant.structureJson()))
+                    variantService.updateVariant(original.withStructure(variant.structureJson())
+                        .withDuration(variant.durationSeconds()))
                     if (original.id() != variant.id()) variantService.deleteVariant(variant.id())
                 } else {
                     variantService.updateVariant(variant.withName("Original"))
@@ -223,8 +271,18 @@ class SongEditorViewModel(
             _form.update { it.copy(isLoading = true) }
             runCatching { Pair(songService.getSongById(id), variantService.getVariantsForSong(id)) }
                 .onSuccess { (song, variants) ->
-                    _form.update { it.copy(title = song.title(), artist = song.artist() ?: "", bpm = song.bpm()?.toString() ?: "",
-                        key = song.key() ?: "", notes = song.notes() ?: "", variants = variants, isLoading = false) }
+                    _form.update { it.copy(
+                        title = song.title(), 
+                        artist = song.artist() ?: "", 
+                        bpm = song.bpm()?.toString() ?: "",
+                        key = song.key() ?: "", 
+                        notes = song.notes() ?: "",
+                        status = song.status() ?: "READY",
+                        energyLevel = song.energyLevel() ?: 5,
+                        duration = formatDuration(song.durationSeconds()),
+                        variants = variants, 
+                        isLoading = false
+                    ) }
                 }
                 .onFailure { e -> _form.update { it.copy(isLoading = false, error = e.message ?: "Load failed") } }
         }

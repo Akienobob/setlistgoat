@@ -13,15 +13,27 @@ class SongLibraryViewModel(
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
+    enum class SortOrder { TITLE, ARTIST, BPM, DURATION, ENERGY }
+    enum class StatusFilter { ALL, READY, REHEARSAL, DRAFT }
+
     data class SongWithVariants(
         val song: Song,
         val variants: List<SongVariant>,
-        val isExpanded: Boolean = false
+        val isExpanded: Boolean = false,
+        val isSelected: Boolean = false
     )
 
     sealed interface State {
         data object Loading : State
-        data class Success(val items: List<SongWithVariants>, val searchQuery: String = "") : State
+        data class Success(
+            val items: List<SongWithVariants>, 
+            val searchQuery: String = "",
+            val statusFilter: StatusFilter = StatusFilter.ALL,
+            val sortOrder: SortOrder = SortOrder.TITLE,
+            val isSelectionMode: Boolean = false,
+            val selectedIds: Set<Long> = emptySet(),
+            val allArtists: List<String> = emptyList()
+        ) : State
         data class Error(val message: String) : State
     }
 
@@ -29,22 +41,56 @@ class SongLibraryViewModel(
     val state: StateFlow<State> = _state.asStateFlow()
 
     init {
+        songService.addListener { refresh() }
         refresh()
     }
 
     fun refresh() {
         scope.launch {
-            _state.value = State.Loading
+            val currentState = _state.value
+            val query = (currentState as? State.Success)?.searchQuery ?: ""
+            val statusF = (currentState as? State.Success)?.statusFilter ?: StatusFilter.ALL
+            val sortO = (currentState as? State.Success)?.sortOrder ?: SortOrder.TITLE
+            val selectedIds = (currentState as? State.Success)?.selectedIds ?: emptySet()
+            val isSelectionMode = (currentState as? State.Success)?.isSelectionMode ?: false
+
             runCatching {
-                val query = (_state.value as? State.Success)?.searchQuery ?: ""
                 val songs = if (query.isBlank()) songService.getAllSongs() else songService.searchSongs(query)
+                val artists = songService.getAllUniqueArtists()
                 
-                songs.map { song ->
-                    val variants = variantService.getVariantsForSong(song.id())
-                    SongWithVariants(song, variants)
+                var filteredSongs = songs
+                if (statusF != StatusFilter.ALL) {
+                    filteredSongs = filteredSongs.filter { it.status().equals(statusF.name, ignoreCase = true) }
                 }
+
+                val sortedSongs = when (sortO) {
+                    SortOrder.TITLE -> filteredSongs.sortedBy { it.title().lowercase() }
+                    SortOrder.ARTIST -> filteredSongs.sortedBy { it.artist()?.lowercase() ?: "" }
+                    SortOrder.BPM -> filteredSongs.sortedBy { it.bpm() ?: 0 }
+                    SortOrder.DURATION -> filteredSongs.sortedBy { it.durationSeconds() ?: 0 }
+                    SortOrder.ENERGY -> filteredSongs.sortedBy { it.energyLevel() ?: 5 }
+                }
+
+                sortedSongs.map { song ->
+                    val variants = variantService.getVariantsForSong(song.id())
+                    SongWithVariants(
+                        song = song, 
+                        variants = variants,
+                        isSelected = selectedIds.contains(song.id())
+                    )
+                } to artists
             }
-                .onSuccess { items -> _state.value = State.Success(items, (_state.value as? State.Success)?.searchQuery ?: "") }
+                .onSuccess { (items, artists) -> 
+                    _state.value = State.Success(
+                        items = items, 
+                        searchQuery = query,
+                        statusFilter = statusF,
+                        sortOrder = sortO,
+                        isSelectionMode = isSelectionMode,
+                        selectedIds = selectedIds,
+                        allArtists = artists
+                    ) 
+                }
                 .onFailure { e -> _state.value = State.Error(e.message ?: "Unknown error") }
         }
     }
@@ -52,6 +98,18 @@ class SongLibraryViewModel(
     fun onSearchQueryChanged(query: String) {
         val current = _state.value as? State.Success ?: return
         _state.value = current.copy(searchQuery = query)
+        refresh()
+    }
+
+    fun onStatusFilterChanged(filter: StatusFilter) {
+        val current = _state.value as? State.Success ?: return
+        _state.value = current.copy(statusFilter = filter)
+        refresh()
+    }
+
+    fun onSortOrderChanged(order: SortOrder) {
+        val current = _state.value as? State.Success ?: return
+        _state.value = current.copy(sortOrder = order)
         refresh()
     }
 
@@ -63,28 +121,89 @@ class SongLibraryViewModel(
         _state.value = current.copy(items = newItems)
     }
 
-    fun deleteSong(id: Long) {
-        scope.launch {
-            runCatching { songService.deleteSong(id) }
-                .onSuccess { refresh() }
+    // --- Selection Logic ---
+
+    fun toggleSelection(songId: Long) {
+        val current = _state.value as? State.Success ?: return
+        val newSelected = current.selectedIds.toMutableSet()
+        if (newSelected.contains(songId)) {
+            newSelected.remove(songId)
+        } else {
+            newSelected.add(songId)
         }
+        
+        // If we toggled something, we ARE in selection mode
+        val isMode = true 
+        val newItems = current.items.map { it.copy(isSelected = newSelected.contains(it.song.id())) }
+        
+        _state.value = current.copy(
+            items = newItems, 
+            selectedIds = newSelected, 
+            isSelectionMode = isMode
+        )
+    }
+
+    /** Clears selection but remains in Selection Mode */
+    fun clearSelection() {
+        val current = _state.value as? State.Success ?: return
+        _state.value = current.copy(
+            selectedIds = emptySet(),
+            items = current.items.map { it.copy(isSelected = false) }
+        )
+    }
+
+    /** Fully exits Selection Mode */
+    fun exitSelectionMode() {
+        val current = _state.value as? State.Success ?: return
+        _state.value = current.copy(
+            isSelectionMode = false, 
+            selectedIds = emptySet(),
+            items = current.items.map { it.copy(isSelected = false) }
+        )
+    }
+
+    fun selectAll() {
+        val current = _state.value as? State.Success ?: return
+        val allIds = current.items.map { it.song.id() }.toSet()
+        _state.value = current.copy(
+            selectedIds = allIds,
+            items = current.items.map { it.copy(isSelected = true) }
+        )
+    }
+
+    // --- Bulk Operations ---
+
+    fun deleteSelected() {
+        val current = _state.value as? State.Success ?: return
+        if (current.selectedIds.isEmpty()) return
+        scope.launch {
+            runCatching { songService.deleteSongs(current.selectedIds.toList()) }
+                .onSuccess { exitSelectionMode() }
+        }
+    }
+
+    fun updateSelectedStatus(status: String) {
+        val current = _state.value as? State.Success ?: return
+        if (current.selectedIds.isEmpty()) return
+        scope.launch {
+            runCatching { songService.updateSongsStatus(current.selectedIds.toList(), status) }
+                .onSuccess { exitSelectionMode() }
+        }
+    }
+
+    fun deleteSong(id: Long) {
+        scope.launch { runCatching { songService.deleteSong(id) } }
     }
 
     fun deleteVariant(variantId: Long, songId: Long) {
         scope.launch {
             runCatching { 
                 variantService.deleteVariant(variantId)
-                
-                // Проверяем, сколько вариантов осталось
                 val remaining = variantService.getVariantsForSong(songId)
-                if (remaining.size == 1) {
-                    val last = remaining[0]
-                    if (!last.name().equals("Original", ignoreCase = true)) {
-                        variantService.updateVariant(last.withName("Original"))
-                    }
+                if (remaining.size == 1 && !remaining[0].name().equals("Original", ignoreCase = true)) {
+                    variantService.updateVariant(remaining[0].withName("Original"))
                 }
             }
-                .onSuccess { refresh() }
         }
     }
 
@@ -92,29 +211,16 @@ class SongLibraryViewModel(
         scope.launch {
             runCatching {
                 val song = songService.getSongById(variant.songId())
+                songService.updateSong(song.withBpm(variant.bpmOverride() ?: song.bpm())
+                    .withKey(variant.keyOverride() ?: song.key()).withNotes(variant.notes() ?: song.notes()))
                 
-                // 1. Обновляем основную песню данными из варианта
-                val updatedSong = song
-                    .withBpm(variant.bpmOverride() ?: song.bpm())
-                    .withKey(variant.keyOverride() ?: song.key())
-                    .withNotes(variant.notes() ?: song.notes())
-                
-                songService.updateSong(updatedSong)
-                
-                // 2. Находим текущий "Original" и заменяем его структуру структурой из этого варианта
                 val variants = variantService.getVariantsForSong(song.id())
                 val original = variants.find { it.name().equals("Original", ignoreCase = true) }
-                
-                if (original != null) {
-                    variantService.updateVariant(original.withStructure(variant.structureJson() ?: "[]"))
-                }
-                
-                // 3. Удаляем этот вариант, так как он теперь стал "главным" (частью Original)
-                if (original?.id() != variant.id()) {
-                    variantService.deleteVariant(variant.id())
-                }
+                if (original != null) variantService.updateVariant(original.withStructure(variant.structureJson() ?: "[]"))
+                if (original?.id() != variant.id()) variantService.deleteVariant(variant.id())
             }
-                .onSuccess { refresh() }
         }
     }
+
+    fun dispose() = scope.cancel()
 }

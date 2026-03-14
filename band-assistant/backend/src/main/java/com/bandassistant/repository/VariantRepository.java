@@ -10,16 +10,22 @@ import java.util.Optional;
 
 public class VariantRepository {
 
-    private static final RowMapper<SongVariant> ROW_MAPPER = rs -> new SongVariant(
-            rs.getLong("id"),
-            rs.getLong("song_id"),
-            rs.getString("name"),
-            (Integer) rs.getObject("bpm_override"),
-            rs.getString("key_override"),
-            rs.getString("notes"),
-            rs.getString("structure_json"),
-            Instant.ofEpochMilli(rs.getLong("created_at"))
-    );
+    private static final RowMapper<SongVariant> ROW_MAPPER = rs -> {
+        int durationVal = rs.getInt("duration_seconds");
+        Integer duration = rs.wasNull() ? null : durationVal;
+
+        return new SongVariant(
+                rs.getLong("id"),
+                rs.getLong("song_id"),
+                rs.getString("name"),
+                (Integer) rs.getObject("bpm_override"),
+                rs.getString("key_override"),
+                rs.getString("notes"),
+                rs.getString("structure_json"),
+                duration,
+                Instant.ofEpochMilli(rs.getLong("created_at"))
+        );
+    };
 
     private final JdbcHelper jdbc;
 
@@ -39,19 +45,25 @@ public class VariantRepository {
     }
 
     public SongVariant save(SongVariant variant) {
-        long id = jdbc.insert(
-            "INSERT INTO song_variants (song_id, name, bpm_override, key_override, notes, structure_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        long id = jdbc.insert("""
+            INSERT INTO song_variants (song_id, name, bpm_override, key_override, notes, structure_json, duration_seconds, created_at) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
             variant.songId(), variant.name(), variant.bpmOverride(),
-            variant.keyOverride(), variant.notes(), variant.structureJson(), variant.createdAt().toEpochMilli()
+            variant.keyOverride(), variant.notes(), variant.structureJson(), 
+            variant.durationSeconds(), variant.createdAt().toEpochMilli()
         );
         return findById(id).orElseThrow();
     }
 
     public SongVariant update(SongVariant variant) {
-        jdbc.update(
-            "UPDATE song_variants SET name = ?, bpm_override = ?, key_override = ?, notes = ?, structure_json = ? WHERE id = ?",
+        jdbc.update("""
+            UPDATE song_variants 
+            SET name = ?, bpm_override = ?, key_override = ?, notes = ?, structure_json = ?, duration_seconds = ? 
+            WHERE id = ?
+            """,
             variant.name(), variant.bpmOverride(), variant.keyOverride(),
-            variant.notes(), variant.structureJson(), variant.id()
+            variant.notes(), variant.structureJson(), variant.durationSeconds(), variant.id()
         );
         return findById(variant.id()).orElseThrow();
     }

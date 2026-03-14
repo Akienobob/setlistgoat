@@ -48,6 +48,20 @@
     <string name="tooltip_edit_song">Edit song &amp; variants</string>
     <string name="tooltip_delete_song">Delete song</string>
 
+    <!-- New Tooltips & Selection -->
+    <string name="tooltip_cancel_selection">Cancel selection mode</string>
+    <string name="tooltip_select_all">Select all songs in list</string>
+    <string name="tooltip_deselect_all">Clear all selections</string>
+    <string name="tooltip_sort_library">Sort list</string>
+    <string name="tooltip_filter_status_all">Show all songs</string>
+    <string name="tooltip_filter_status_ready">Show only READY songs</string>
+    <string name="tooltip_filter_status_rehearsal">Show songs in REHEARSAL</string>
+    <string name="tooltip_filter_status_draft">Show only DRAFT songs</string>
+    <string name="tooltip_bulk_delete">Delete selected songs</string>
+    <string name="tooltip_bulk_ready">Set READY status for all selected</string>
+    <string name="tooltip_bulk_rehearsal">Set REHEARSAL status for all selected</string>
+    <string name="tooltip_bulk_draft">Set DRAFT status for all selected</string>
+
     <string name="report_copy">📋 Copy report</string>
     <string name="report_share">📤 Share report file</string>
     <string name="report_print">🖨️ Print / Save as PDF</string>

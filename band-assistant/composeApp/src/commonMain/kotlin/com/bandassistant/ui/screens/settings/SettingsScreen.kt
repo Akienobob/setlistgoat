@@ -32,7 +32,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
     val settingsService = appViewModel.context.settingsService()
     
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
 
     // Подписка на события уведомлений от ViewModel
     LaunchedEffect(Unit) {
@@ -41,6 +40,7 @@ fun SettingsScreen(appViewModel: AppViewModel) {
         }
     }
 
+    // Report Settings
     var showAuthor by remember { mutableStateOf(settingsService.getBoolean("report.showAuthor", true)) }
     var showBpm by remember { mutableStateOf(settingsService.getBoolean("report.showBpm", true)) }
     var showKey by remember { mutableStateOf(settingsService.getBoolean("report.showKey", true)) }
@@ -48,10 +48,15 @@ fun SettingsScreen(appViewModel: AppViewModel) {
     var showStructure by remember { mutableStateOf(settingsService.getBoolean("report.showStructure", true)) }
     var showNotes by remember { mutableStateOf(settingsService.getBoolean("report.showNotes", true)) }
     var showDuration by remember { mutableStateOf(settingsService.getBoolean("report.showTotalDuration", true)) }
-    var showChords by remember { mutableStateOf(settingsService.getBoolean("report.showChords", true)) }
-    var showLyrics by remember { mutableStateOf(settingsService.getBoolean("report.showLyrics", true)) }
+
+    // UI Settings
+    var showChords by remember { mutableStateOf(settingsService.getBoolean("ui.showChords", true)) }
+    var showLyrics by remember { mutableStateOf(settingsService.getBoolean("ui.showLyrics", true)) }
+    var showStatusInSetlist by remember { mutableStateOf(settingsService.getBoolean("ui.showStatusInSetlist", true)) }
+    var showEnergyInSetlist by remember { mutableStateOf(settingsService.getBoolean("ui.showEnergyInSetlist", true)) }
 
     var isReportsExpanded by remember { mutableStateOf(false) }
+    var isUiExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -129,6 +134,43 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                 }
             }
 
+            // UI Display Section (New)
+            item {
+                val rotation by animateFloatAsState(if (isUiExpanded) 180f else 0f)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { isUiExpanded = !isUiExpanded }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    SettingsSectionTitle("Display Options", modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.rotate(rotation))
+                }
+
+                SettingsCard {
+                    AnimatedVisibility(visible = isUiExpanded) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            ReportSettingToggle("Show Chords in Songs", showChords) { 
+                                showChords = it
+                                settingsService.saveBoolean("ui.showChords", it)
+                            }
+                            ReportSettingToggle("Show Lyrics in Songs", showLyrics) { 
+                                showLyrics = it
+                                settingsService.saveBoolean("ui.showLyrics", it)
+                            }
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                            ReportSettingToggle("Show Status in Setlist", showStatusInSetlist) { 
+                                showStatusInSetlist = it
+                                settingsService.saveBoolean("ui.showStatusInSetlist", it)
+                            }
+                            ReportSettingToggle("Show Energy in Setlist", showEnergyInSetlist) { 
+                                showEnergyInSetlist = it
+                                settingsService.saveBoolean("ui.showEnergyInSetlist", it)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Reports Section (Expandable)
             item {
                 val rotation by animateFloatAsState(if (isReportsExpanded) 180f else 0f)
@@ -182,17 +224,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                                     showDuration = it
                                     settingsService.saveBoolean("report.showTotalDuration", it)
                                 }
-                                
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                                
-                                ReportSettingToggle(stringResource(Res.string.settings_show_chords), showChords) { 
-                                    showChords = it
-                                    settingsService.saveBoolean("report.showChords", it)
-                                }
-                                ReportSettingToggle(stringResource(Res.string.settings_show_lyrics), showLyrics) { 
-                                    showLyrics = it
-                                    settingsService.saveBoolean("report.showLyrics", it)
-                                }
                             }
                         }
                     }
@@ -241,7 +272,6 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(16.dp))
-                        // Добавленная версия в самой секции "О проекте"
                         Text(
                             text = "Version 1.0.0",
                             style = MaterialTheme.typography.labelMedium,

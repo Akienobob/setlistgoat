@@ -21,6 +21,7 @@ class SectionTypeTest {
             Arguments.of(new SongSection.SectionType.Solo(),       "SOLO"),
             Arguments.of(new SongSection.SectionType.Instrumental(), "INSTRUMENTAL"),
             Arguments.of(new SongSection.SectionType.Outro(),      "OUTRO"),
+            Arguments.of(new SongSection.SectionType.Modulation(),  "MODULATION"),
             Arguments.of(new SongSection.SectionType.Custom("Fill"), "CUSTOM:Fill")
         );
     }
@@ -47,14 +48,15 @@ class SectionTypeTest {
     void patternMatchingSwitch_isExhaustive() {
         SongSection.SectionType type = new SongSection.SectionType.Chorus();
         String result = switch (type) {
-            case SongSection.SectionType.Intro _        -> "intro";
-            case SongSection.SectionType.Verse _        -> "verse";
-            case SongSection.SectionType.PreChorus _    -> "pre-chorus";
-            case SongSection.SectionType.Chorus _       -> "chorus";
-            case SongSection.SectionType.Bridge _       -> "bridge";
-            case SongSection.SectionType.Solo _         -> "solo";
-            case SongSection.SectionType.Instrumental _ -> "instrumental";
-            case SongSection.SectionType.Outro _        -> "outro";
+            case SongSection.SectionType.Intro i        -> "intro";
+            case SongSection.SectionType.Verse v        -> "verse";
+            case SongSection.SectionType.PreChorus pc    -> "pre-chorus";
+            case SongSection.SectionType.Chorus c       -> "chorus";
+            case SongSection.SectionType.Bridge b       -> "bridge";
+            case SongSection.SectionType.Solo s         -> "solo";
+            case SongSection.SectionType.Instrumental i2 -> "instrumental";
+            case SongSection.SectionType.Outro o        -> "outro";
+            case SongSection.SectionType.Modulation m   -> "modulation";
             case SongSection.SectionType.Custom c       -> c.name();
         };
         assertEquals("chorus", result);

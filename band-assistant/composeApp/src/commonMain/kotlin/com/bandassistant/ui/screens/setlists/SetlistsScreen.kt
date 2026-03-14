@@ -1,13 +1,16 @@
 package com.bandassistant.ui.screens.setlists
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
@@ -21,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -34,6 +38,9 @@ import com.bandassistant.viewmodel.AppViewModel
 import com.bandassistant.viewmodel.SetlistViewModel
 import org.jetbrains.compose.resources.stringResource
 import bandassistant.composeapp.generated.resources.*
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +92,7 @@ fun SetlistsScreen(
             state = listState,
             onOpen = { viewModel.openSetlist(it) },
             onCreate = viewModel::createSetlist,
+            onGenerateRandom = { name, count, ready -> viewModel.generateRandomSetlist(name, count, ready) },
             onDelete = viewModel::deleteSetlist,
             onCopyReport = { id -> viewModel.copySetlistReportToClipboardById(id, fileHandler) },
             onShareReport = { id -> viewModel.shareSetlistReportById(id, fileHandler) },
@@ -101,6 +109,7 @@ private fun SetlistListScreen(
     state: SetlistViewModel.SetlistListState,
     onOpen: (Long) -> Unit,
     onCreate: (String) -> Unit,
+    onGenerateRandom: (String, Int, Boolean) -> Unit,
     onDelete: (Long) -> Unit,
     onCopyReport: (Long) -> Unit,
     onShareReport: (Long) -> Unit,
@@ -108,12 +117,13 @@ private fun SetlistListScreen(
     onSaveReport: (Long) -> Unit,
     onExportJson: (Long) -> Unit
 ) {
-    var showDialog by remember { mutableStateOf(false) }
-    var newName    by remember { mutableStateOf("") }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var showRandomDialog by remember { mutableStateOf(false) }
 
-    if (showDialog) {
+    if (showCreateDialog) {
+        var newName by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { showDialog = false },
+            onDismissRequest = { showCreateDialog = false },
             title = { Text(stringResource(Res.string.setlist_new_name)) },
             text = {
                 OutlinedTextField(
@@ -126,12 +136,64 @@ private fun SetlistListScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { onCreate(newName); newName = ""; showDialog = false },
+                    onClick = { onCreate(newName); newName = ""; showCreateDialog = false },
                     enabled = newName.isNotBlank()
                 ) { Text(stringResource(Res.string.action_create)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) { Text(stringResource(Res.string.action_cancel)) }
+                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(Res.string.action_cancel)) }
+            }
+        )
+    }
+
+    if (showRandomDialog) {
+        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+        val dateStr = "${now.dayOfMonth}.${now.monthNumber}"
+        var mixName by remember { mutableStateOf("Mix $dateStr") }
+        var songCount by remember { mutableStateOf("10") }
+        var onlyReady by remember { mutableStateOf(true) }
+
+        AlertDialog(
+            onDismissRequest = { showRandomDialog = false },
+            title = { Text("Smart Mixer (Random)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = mixName,
+                        onValueChange = { mixName = it },
+                        label = { Text("Setlist Name") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = songCount,
+                        onValueChange = { if (it.all { char -> char.isDigit() }) songCount = it },
+                        label = { Text("Number of Songs") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { onlyReady = !onlyReady }
+                    ) {
+                        Checkbox(checked = onlyReady, onCheckedChange = { onlyReady = it })
+                        Text("Only READY songs", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { 
+                        val count = songCount.toIntOrNull() ?: 10
+                        onGenerateRandom(mixName, count, onlyReady)
+                        showRandomDialog = false 
+                    },
+                    enabled = mixName.isNotBlank() && (songCount.toIntOrNull() ?: 0) > 0
+                ) { Text("Generate") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRandomDialog = false }) { Text(stringResource(Res.string.action_cancel)) }
             }
         )
     }
@@ -142,7 +204,10 @@ private fun SetlistListScreen(
             TopAppBar(
                 title = { Text(stringResource(Res.string.setlists_title), color = MaterialTheme.colorScheme.onSurface) },
                 actions = {
-                    TextButton(onClick = { showDialog = true }) {
+                    IconButton(onClick = { showRandomDialog = true }) {
+                        Icon(Icons.Default.AutoAwesome, "Smart Mixer", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    TextButton(onClick = { showCreateDialog = true }) {
                         Text(stringResource(Res.string.action_new_setlist).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 },
@@ -593,7 +658,9 @@ private fun SetlistDetailScreen(
                                             onClick  = { onSongClick(item.songId()) },
                                             onEditNotes = { editingItemNote = item },
                                             onVariantSelect = { onUpdateVariant(item.id(), it) },
-                                            showNotes = appViewModel.context.settingsService().getBoolean("report.showNotes", true)
+                                            showNotes = appViewModel.context.settingsService().getBoolean("report.showNotes", true),
+                                            showStatus = appViewModel.context.settingsService().getBoolean("ui.showStatusInSetlist", true),
+                                            showEnergy = appViewModel.context.settingsService().getBoolean("ui.showEnergyInSetlist", true)
                                         )
                                     }
                                 }
@@ -642,7 +709,7 @@ private fun SetlistHeaderCard(
                 text = item.performanceNotes()?.uppercase() ?: "SECTION",
                 modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 letterSpacing = 2.sp
             )
@@ -671,7 +738,9 @@ private fun SetlistItemCard(
     onClick: () -> Unit,
     onEditNotes: () -> Unit,
     onVariantSelect: (Long?) -> Unit,
-    showNotes: Boolean
+    showNotes: Boolean,
+    showStatus: Boolean,
+    showEnergy: Boolean
 ) {
     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
     var showVariantMenu by remember { mutableStateOf(false) }
@@ -679,15 +748,22 @@ private fun SetlistItemCard(
     val selectedVariant = variants.find { it.id() == item.variantId() }
     val hasMultipleVariants = variants.size > 1
 
+    val statusColor = if (showStatus && song != null) {
+        when(song.status()) {
+            "READY" -> Color(0xFF4CAF50)
+            "REHEARSAL" -> Color(0xFFFFC107)
+            "DRAFT" -> Color(0xFFF44336)
+            else -> Color.Transparent
+        }
+    } else Color.Transparent
+
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .shadow(elevation, shape = MaterialTheme.shapes.medium)
             .zIndex(if (isDragging) 1f else 0f)
-            .graphicsLayer {
-                translationY = dragOffset
-            },
+            .graphicsLayer { translationY = dragOffset },
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isDragging) 
@@ -697,95 +773,127 @@ private fun SetlistItemCard(
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp).fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.Reorder, 
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                modifier = Modifier.padding(end = 12.dp).size(24.dp)
-            )
-
-            Text(
-                "$position.",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.width(32.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(song?.title() ?: "...", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                
-                if (showNotes && !item.performanceNotes().isNullOrBlank()) {
-                    Text(
-                        item.performanceNotes()!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
+            // Status bar
+            if (showStatus && statusColor != Color.Transparent) {
+                Box(
+                    modifier = Modifier
+                        .width(6.dp)
+                        .fillMaxHeight()
+                        .background(statusColor)
+                        .padding(vertical = 24.dp)
+                ) {
+                    Spacer(Modifier.height(60.dp))
                 }
+            }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val bpm = selectedVariant?.bpmOverride() ?: song?.bpm()
-                    val key = selectedVariant?.keyOverride() ?: song?.key()
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp).weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Reorder, 
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(end = 12.dp).size(24.dp)
+                )
+
+                Text(
+                    "$position.",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(32.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(song?.title() ?: "...", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     
-                    bpm?.let { SongChip("$it BPM") }
-                    key?.let { SongChip(it) }
-                    
-                    if (hasMultipleVariants) {
-                        Box {
-                            TextButton(
-                                onClick = { showVariantMenu = true },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.height(24.dp)
-                            ) {
-                                Icon(Icons.Default.Layers, null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = selectedVariant?.name() ?: "Original",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
+                    if (showNotes && !item.performanceNotes().isNullOrBlank()) {
+                        Text(
+                            item.performanceNotes()!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val bpm = selectedVariant?.bpmOverride() ?: song?.bpm()
+                        val key = selectedVariant?.keyOverride() ?: song?.key()
+                        val duration = selectedVariant?.effectiveDuration(song) ?: song?.durationSeconds()
+                        
+                        bpm?.let { SongChip("$it BPM") }
+                        key?.let { SongChip(it) }
+                        
+                        if (duration != null && duration > 0) {
+                            val m = duration / 60
+                            val s = duration % 60
+                            SongChip("${m}:${s.toString().padStart(2, '0')}", Icons.Default.Timer)
+                        }
+
+                        if (showEnergy && song?.energyLevel() != null && song.energyLevel() != 5) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Bolt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                                Text(song.energyLevel().toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
-                            DropdownMenu(expanded = showVariantMenu, onDismissRequest = { showVariantMenu = false }) {
-                                variants.forEach { v ->
-                                    val isOriginal = v.name().equals("Original", ignoreCase = true)
-                                    DropdownMenuItem(
-                                        text = { 
-                                            Text(
-                                                text = v.name(),
-                                                fontWeight = if (v.id() == item.variantId() || (item.variantId() == null && isOriginal)) FontWeight.Bold else FontWeight.Normal
-                                            ) 
-                                        },
-                                        onClick = { 
-                                            onVariantSelect(if (isOriginal) null else v.id())
-                                            showVariantMenu = false 
-                                        }
+                        }
+                        
+                        if (hasMultipleVariants) {
+                            Box {
+                                TextButton(
+                                    onClick = { showVariantMenu = true },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(24.dp)
+                                ) {
+                                    Icon(Icons.Default.Layers, null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = selectedVariant?.name() ?: "Original",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold
                                     )
+                                }
+                                DropdownMenu(expanded = showVariantMenu, onDismissRequest = { showVariantMenu = false }) {
+                                    variants.forEach { v ->
+                                        val isOriginal = v.name().equals("Original", ignoreCase = true)
+                                        DropdownMenuItem(
+                                            text = { 
+                                                Text(
+                                                    text = v.name(),
+                                                    fontWeight = if (v.id() == item.variantId() || (item.variantId() == null && isOriginal)) FontWeight.Bold else FontWeight.Normal
+                                                ) 
+                                            },
+                                            onClick = { 
+                                                onVariantSelect(if (isOriginal) null else v.id())
+                                                showVariantMenu = false 
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            IconButton(onClick = onEditNotes) {
-                Icon(
-                    if (item.performanceNotes().isNullOrBlank()) Icons.AutoMirrored.Filled.NoteAdd else Icons.Default.EditNote,
-                    stringResource(Res.string.notes),
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
-            }
+                IconButton(onClick = onEditNotes) {
+                    Icon(
+                        if (item.performanceNotes().isNullOrBlank()) Icons.AutoMirrored.Filled.NoteAdd else Icons.Default.EditNote,
+                        stringResource(Res.string.notes),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
 
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                tooltip = { PlainTooltip { Text(stringResource(Res.string.setlist_item_remove)) } },
-                state = rememberTooltipState()
-            ) {
-                IconButton(onClick = onRemove) {
-                    Icon(Icons.Default.DeleteOutline, stringResource(Res.string.action_delete), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text(stringResource(Res.string.setlist_item_remove)) } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = onRemove) {
+                        Icon(Icons.Default.DeleteOutline, stringResource(Res.string.action_delete), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                    }
                 }
             }
         }
@@ -868,16 +976,19 @@ private fun AddSongDialog(
 }
 
 @Composable
-private fun SongChip(label: String) {
+private fun SongChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (icon != null) {
+                Icon(icon, null, modifier = Modifier.size(12.dp).padding(end = 4.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            }
+            Text(label, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

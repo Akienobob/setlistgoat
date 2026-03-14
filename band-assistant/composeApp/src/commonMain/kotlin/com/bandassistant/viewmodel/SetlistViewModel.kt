@@ -90,7 +90,7 @@ class SetlistViewModel(
                     }
                 }
                 
-                val totalSec = calculateTotalTime(items, allSongs)
+                val totalSec = calculateTotalTime(items, allSongs, variantsMap)
                 
                 SetlistDetailState(setlist, items, allSongs, variantsMap, totalSec, false)
             }
@@ -101,7 +101,7 @@ class SetlistViewModel(
         }
     }
 
-    private fun calculateTotalTime(items: List<SetlistItem>, allSongs: List<Song>): Long {
+    private fun calculateTotalTime(items: List<SetlistItem>, allSongs: List<Song>, variantsMap: Map<Long, List<SongVariant>>): Long {
         var totalSec = 0L
         for (item in items) {
             if (item.itemType() == SetlistItem.ItemType.HEADER) continue
@@ -109,20 +109,29 @@ class SetlistViewModel(
             val song = allSongs.find { it.id() == item.songId() }
             if (song != null) {
                 val variantId = item.variantId()?.takeIf { it > 0 }
-                val sections = runCatching<List<SongSection>> {
-                    structureService.getSections(song.id(), variantId) 
-                }.getOrDefault(emptyList())
-                
                 val variant = variantId?.let { vid ->
-                    runCatching { variantService.getVariantsForSong(song.id()).find { it.id() == vid } }.getOrNull()
+                    variantsMap[song.id()]?.find { it.id() == vid }
                 }
                 
-                val bpm = variant?.bpmOverride()?.toDouble() ?: song.bpm()?.toDouble() ?: 120.0
+                val manualDur = variant?.durationSeconds() ?: song.durationSeconds()
                 
-                totalSec += sections.sumOf { s ->
-                    val bars = s.measureCount() ?: 0
-                    val num = s.tsNumerator() ?: 4
-                    ((bars * num * 60.0) / bpm).toLong()
+                if (manualDur != null && manualDur > 0) {
+                    totalSec += manualDur.toLong()
+                } else {
+                    val sections = runCatching<List<SongSection>> {
+                        structureService.getSections(song.id(), variantId) 
+                    }.getOrDefault(emptyList())
+                    
+                    if (sections.isNotEmpty()) {
+                        val bpm = variant?.bpmOverride()?.toDouble() ?: song.bpm()?.toDouble() ?: 120.0
+                        totalSec += sections.sumOf { s ->
+                            val bars = s.measureCount() ?: 0
+                            val num = s.tsNumerator() ?: 4
+                            ((bars * num * 60.0) / bpm).toLong()
+                        }
+                    } else {
+                        totalSec += 180L
+                    }
                 }
             }
             totalSec += (item.transitionSeconds() ?: 0).toLong()
@@ -166,7 +175,8 @@ class SetlistViewModel(
                 runCatching { 
                     setlistService.updateItem(updatedItem)
                     val allSongs = songService.getAllSongs()
-                    val totalSec = calculateTotalTime(items, allSongs)
+                    val state = _detailState.value
+                    val totalSec = calculateTotalTime(items, allSongs, state.songVariants)
                     _detailState.update { it.copy(items = items, totalDurationSeconds = totalSec) }
                 }
             }
@@ -255,6 +265,22 @@ class SetlistViewModel(
         }
     }
 
+    fun generateRandomSetlist(name: String, count: Int, onlyReady: Boolean) {
+        if (name.isBlank() || count <= 0) return
+        scope.launch {
+            _listState.update { it.copy(isLoading = true) }
+            runCatching { setlistService.generateRandomSetlist(name, count, onlyReady) }
+                .onSuccess { 
+                    loadSetlists() 
+                    _toastEvent.emit("Random setlist '$name' created!")
+                }
+                .onFailure { e -> 
+                    _listState.update { s -> s.copy(isLoading = false, error = e.message) } 
+                    _toastEvent.emit("Generation failed!")
+                }
+        }
+    }
+
     private fun getCurrentDateString(): String {
         val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
         return "${now.year}-${now.monthNumber.toString().padStart(2, '0')}-${now.dayOfMonth.toString().padStart(2, '0')}"
@@ -287,7 +313,7 @@ class SetlistViewModel(
             val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull() ?: return@launch
             val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
             val allSongs = songService.getAllSongs()
-            val totalSec = calculateTotalTime(items, allSongs)
+            val totalSec = calculateTotalTime(items, allSongs, emptyMap())
             
             val html = getFullReportHtml(setlist, items, allSongs, totalSec)
             val fileName = "Setlist_Report_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
@@ -300,7 +326,7 @@ class SetlistViewModel(
             val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull() ?: return@launch
             val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
             val allSongs = songService.getAllSongs()
-            val totalSec = calculateTotalTime(items, allSongs)
+            val totalSec = calculateTotalTime(items, allSongs, emptyMap())
             
             val html = getFullReportHtml(setlist, items, allSongs, totalSec)
             val fileName = "Setlist_Report_${setlist.name().replace(" ", "_")}_${getCurrentDateString()}.html"
@@ -313,7 +339,7 @@ class SetlistViewModel(
             val setlist = runCatching { setlistService.getSetlistById(setlistId) }.getOrNull() ?: return@launch
             val items = setlistService.getItems(setlistId).sortedBy { it.orderIndex() }
             val allSongs = songService.getAllSongs()
-            val totalSec = calculateTotalTime(items, allSongs)
+            val totalSec = calculateTotalTime(items, allSongs, emptyMap())
             
             val html = getFullReportHtml(setlist, items, allSongs, totalSec)
             fileHandler.printText(setlist.name(), html)
