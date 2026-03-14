@@ -1,14 +1,16 @@
 package com.bandassistant.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 public record SetlistItem(
-        long id,
-        long setlistId,
-        long songId,
-        Long variantId,
-        int orderIndex,
-        String performanceNotes,
-        Integer transitionSeconds,
-        ItemType itemType
+        @JsonProperty("id") long id,
+        @JsonProperty("setlistId") long setlistId,
+        @JsonProperty("songId") long songId,
+        @JsonProperty("variantId") Long variantId,
+        @JsonProperty("orderIndex") int orderIndex,
+        @JsonProperty("performanceNotes") String performanceNotes,
+        @JsonProperty("transitionSeconds") Integer transitionSeconds,
+        @JsonProperty("itemType") ItemType itemType
 ) {
     public enum ItemType {
         SONG,
