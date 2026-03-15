@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Band Assistant</string>
+    <string name="app_name">Setlist Goat</string>
     <string name="nav_songs">Песни</string>
     <string name="nav_setlists">Сет-листы</string>
     <string name="nav_metronome">Метроном</string>
@@ -27,38 +27,51 @@
     <string name="action_create">Создать</string>
     <string name="action_close">Закрыть</string>
     <string name="action_ok">ОК</string>
+    <string name="action_select_all_caps">ВЫБРАТЬ ВСЕ</string>
+    <string name="action_clear_caps">ОЧИСТИТЬ</string>
 
-    <string name="song_library_title">Библиотека песен</string>
+    <string name="song_library_title">Все песни</string>
     <string name="search_placeholder">Поиск песен или артистов…</string>
     <string name="empty_songs_message">Список песен пуст</string>
     <string name="error_prefix">Ошибка: %s</string>
     <string name="song_title">Название</string>
     <string name="song_title_required">Название*</string>
-    <string name="artist">Артист / Композитор</string>
+    <string name="artist">Автор / Композитор</string>
     <string name="bpm">BPM</string>
     <string name="key">Тональность</string>
     <string name="notes">Заметки</string>
     <string name="delete_song_title">Удаление песни</string>
     <string name="delete_song_confirmation">Удалить песню &quot;%1$s&quot;? Все варианты также будут удалены.</string>
     <string name="variants_label">Варианты</string>
+    <string name="selection_count">Выбрано: %d</string>
 
-    <string name="tooltip_share_export">Поделиться или Экспорт</string>
+    <string name="tooltip_share_export">Поделиться или экспорт</string>
     <string name="tooltip_structure_cues">Структура и подсказки</string>
     <string name="tooltip_edit_song">Редактировать песню</string>
     <string name="tooltip_delete_song">Удалить песню</string>
 
+    <!-- Statuses -->
+    <string name="status_ready">готово</string>
+    <string name="status_rehearsal">в процессе</string>
+    <string name="status_draft">набросок</string>
+    <string name="status_all">все</string>
+
+    <!-- Sorting -->
+    <string name="sort_duration">Длительность</string>
+    <string name="sort_energy">Драйв</string>
+
     <string name="tooltip_cancel_selection">Выйти из режима выбора</string>
     <string name="tooltip_select_all">Выбрать все песни в списке</string>
-    <string name="tooltip_deselect_all">Сбросить всё выделение</string>
+    <string name="tooltip_deselect_all">Сбросить всё</string>
     <string name="tooltip_sort_library">Сортировка списка</string>
     <string name="tooltip_filter_status_all">Показать все песни</string>
-    <string name="tooltip_filter_status_ready">Только готовые (READY)</string>
-    <string name="tooltip_filter_status_rehearsal">Песни в работе (REHEARSAL)</string>
-    <string name="tooltip_filter_status_draft">Только черновики (DRAFT)</string>
+    <string name="tooltip_filter_status_ready">Только готовые</string>
+    <string name="tooltip_filter_status_rehearsal">Песни в процессе</string>
+    <string name="tooltip_filter_status_draft">Только наброски</string>
     <string name="tooltip_bulk_delete">Удалить выбранные песни</string>
-    <string name="tooltip_bulk_ready">Сделать READY для выбранных</string>
-    <string name="tooltip_bulk_rehearsal">Сделать REHEARSAL для выбранных</string>
-    <string name="tooltip_bulk_draft">Сделать DRAFT для выбранных</string>
+    <string name="tooltip_bulk_ready">Отметить как готовые</string>
+    <string name="tooltip_bulk_rehearsal">В процессе</string>
+    <string name="tooltip_bulk_draft">Отметить как набросок</string>
 
     <string name="report_copy">📋 Копировать текст</string>
     <string name="report_share">📤 Поделиться файлом</string>
@@ -82,7 +95,7 @@
     <string name="editor_create_as_variant">Создать как вариант</string>
 
     <string name="variant_new_name_title">Название варианта</string>
-    <string name="variant_name_placeholder">напр. Акустика, Radio Edit</string>
+    <string name="variant_name_placeholder">напр. акустика, радио</string>
     <string name="variant_edit_title">Правка варианта</string>
     <string name="variant_name_label">Название варианта</string>
     <string name="variant_bpm_override">Свой BPM</string>
@@ -107,6 +120,7 @@
     <string name="settings_title">Настройки</string>
     <string name="settings_appearance">Внешний вид</string>
     <string name="settings_dark_mode">Темная тема</string>
+    <string name="settings_dark_mode_subtitle">Стиль Midnight Studio</string>
     <string name="settings_font_scale">Масштаб шрифта</string>
     <string name="settings_language">Язык</string>
     <string name="settings_data_backup">Данные и Бэкап</string>
@@ -117,9 +131,17 @@
     <string name="settings_show_chords">Показывать аккорды</string>
     <string name="settings_show_lyrics">Показывать текст</string>
     <string name="settings_show_notes">Показывать заметки</string>
+    <string name="settings_display_options">Опции отображения</string>
+    <string name="settings_ui_show_chords">Аккорды в песнях</string>
+    <string name="settings_ui_show_lyrics">Текст в песнях</string>
+    <string name="settings_ui_show_status_setlist">Статус в сет-листе</string>
+    <string name="settings_ui_show_energy_setlist">Драйв в сет-листе</string>
+    <string name="settings_report_date">Дата</string>
+    <string name="settings_report_structure">Секции</string>
+    <string name="settings_report_duration">Длительность</string>
     <string name="settings_about">О проекте</string>
-    <string name="settings_about_description">Профессиональный инструмент для действующих музыкантов. Управляйте репертуаром, создавайте идеальные сет-листы и держите ритм с высокоточным метрономом.</string>
-    <string name="settings_version">Версия %s</string>
+    <string name="settings_about_description">Профессиональный инструмент для действующих музыкантов. Управляйте репертуаром, создавайте идеальные сет-листы и держите ритм под метроном.</string>
+    <string name="settings_version">Версия %1$s</string>
 
     <string name="metronome_title">Метроном</string>
     <string name="metronome_tap_tempo">TAP TEMPO</string>

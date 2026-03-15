@@ -21,7 +21,6 @@ import com.bandassistant.viewmodel.AppViewModel
 import org.jetbrains.compose.resources.stringResource
 import bandassistant.composeapp.generated.resources.*
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,7 +107,7 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                         ) {
                             Column {
                                 Text(stringResource(Res.string.settings_dark_mode), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                                Text("Midnight Studio style", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                Text(stringResource(Res.string.settings_dark_mode_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                             }
                             Switch(
                                 checked = isDarkTheme,
@@ -134,7 +133,7 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                 }
             }
 
-            // UI Display Section (New)
+            // UI Display Section
             item {
                 val rotation by animateFloatAsState(if (isUiExpanded) 180f else 0f)
                 Row(
@@ -142,27 +141,27 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    SettingsSectionTitle("Display Options", modifier = Modifier.weight(1f))
+                    SettingsSectionTitle(stringResource(Res.string.settings_display_options), modifier = Modifier.weight(1f))
                     Icon(Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.rotate(rotation))
                 }
 
                 SettingsCard {
                     AnimatedVisibility(visible = isUiExpanded) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            ReportSettingToggle("Show Chords in Songs", showChords) { 
+                            ReportSettingToggle(stringResource(Res.string.settings_ui_show_chords), showChords) { 
                                 showChords = it
                                 settingsService.saveBoolean("ui.showChords", it)
                             }
-                            ReportSettingToggle("Show Lyrics in Songs", showLyrics) { 
+                            ReportSettingToggle(stringResource(Res.string.settings_ui_show_lyrics), showLyrics) { 
                                 showLyrics = it
                                 settingsService.saveBoolean("ui.showLyrics", it)
                             }
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                            ReportSettingToggle("Show Status in Setlist", showStatusInSetlist) { 
+                            ReportSettingToggle(stringResource(Res.string.settings_ui_show_status_setlist), showStatusInSetlist) { 
                                 showStatusInSetlist = it
                                 settingsService.saveBoolean("ui.showStatusInSetlist", it)
                             }
-                            ReportSettingToggle("Show Energy in Setlist", showEnergyInSetlist) { 
+                            ReportSettingToggle(stringResource(Res.string.settings_ui_show_energy_setlist), showEnergyInSetlist) { 
                                 showEnergyInSetlist = it
                                 settingsService.saveBoolean("ui.showEnergyInSetlist", it)
                             }
@@ -208,11 +207,11 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                                     showKey = it
                                     settingsService.saveBoolean("report.showKey", it)
                                 }
-                                ReportSettingToggle("Date", showDate) { 
+                                ReportSettingToggle(stringResource(Res.string.settings_report_date), showDate) { 
                                     showDate = it
                                     settingsService.saveBoolean("report.showDate", it)
                                 }
-                                ReportSettingToggle("Structure", showStructure) { 
+                                ReportSettingToggle(stringResource(Res.string.settings_report_structure), showStructure) { 
                                     showStructure = it
                                     settingsService.saveBoolean("report.showStructure", it)
                                 }
@@ -220,7 +219,7 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                                     showNotes = it
                                     settingsService.saveBoolean("report.showNotes", it)
                                 }
-                                ReportSettingToggle("Duration", showDuration) { 
+                                ReportSettingToggle(stringResource(Res.string.settings_report_duration), showDuration) { 
                                     showDuration = it
                                     settingsService.saveBoolean("report.showTotalDuration", it)
                                 }
@@ -273,7 +272,7 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                         )
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = "Version 1.0.0",
+                            text = stringResource(Res.string.settings_version, "1.0.0"),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)

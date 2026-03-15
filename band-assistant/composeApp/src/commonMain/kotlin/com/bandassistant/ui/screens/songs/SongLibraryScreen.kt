@@ -20,12 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bandassistant.domain.SongVariant
 import com.bandassistant.viewmodel.AppViewModel
 import com.bandassistant.viewmodel.SongLibraryViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -52,7 +49,7 @@ fun SongLibraryScreen(
             TopAppBar(
                 title = { 
                     if (isSelectionMode) {
-                        Text("Selected: $selectedCount", color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(Res.string.selection_count, selectedCount), color = MaterialTheme.colorScheme.onSurface)
                     } else {
                         Text(stringResource(Res.string.song_library_title), color = MaterialTheme.colorScheme.onSurface)
                     }
@@ -61,11 +58,11 @@ fun SongLibraryScreen(
                     if (isSelectionMode) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Cancel Selection") } },
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_cancel_selection)) } },
                             state = rememberTooltipState()
                         ) {
                             IconButton(onClick = viewModel::clearSelection) {
-                                Icon(Icons.Default.Close, "Cancel Selection")
+                                Icon(Icons.Default.Close, stringResource(Res.string.tooltip_cancel_selection))
                             }
                         }
                     }
@@ -74,14 +71,14 @@ fun SongLibraryScreen(
                     if (isSelectionMode) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text(if (isAllSelected) "Deselect All" else "Select All Songs") } },
+                            tooltip = { PlainTooltip { Text(stringResource(if (isAllSelected) Res.string.tooltip_deselect_all else Res.string.tooltip_select_all)) } },
                             state = rememberTooltipState()
                         ) {
                             TextButton(onClick = { if (isAllSelected) viewModel.clearSelection() else viewModel.selectAll() }) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(if (isAllSelected) Icons.Default.Deselect else Icons.Default.SelectAll, null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text(if (isAllSelected) "CLEAR" else "SELECT ALL", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(if (isAllSelected) Res.string.action_clear_caps else Res.string.action_select_all_caps), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -89,19 +86,19 @@ fun SongLibraryScreen(
                         Box {
                             TooltipBox(
                                 positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                tooltip = { PlainTooltip { Text("Sort Library") } },
+                                tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_sort_library)) } },
                                 state = rememberTooltipState()
                             ) {
                                 IconButton(onClick = { showSortMenu = true }) {
-                                    Icon(Icons.AutoMirrored.Filled.Sort, "Sort")
+                                    Icon(Icons.AutoMirrored.Filled.Sort, stringResource(Res.string.tooltip_sort_library))
                                 }
                             }
                             DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                                SortMenuItem("Title", SongLibraryViewModel.SortOrder.TITLE, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
-                                SortMenuItem("Artist", SongLibraryViewModel.SortOrder.ARTIST, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
-                                SortMenuItem("BPM", SongLibraryViewModel.SortOrder.BPM, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
-                                SortMenuItem("Duration", SongLibraryViewModel.SortOrder.DURATION, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
-                                SortMenuItem("Energy", SongLibraryViewModel.SortOrder.ENERGY, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
+                                SortMenuItem(stringResource(Res.string.song_title), SongLibraryViewModel.SortOrder.TITLE, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
+                                SortMenuItem(stringResource(Res.string.artist), SongLibraryViewModel.SortOrder.ARTIST, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
+                                SortMenuItem(stringResource(Res.string.bpm), SongLibraryViewModel.SortOrder.BPM, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
+                                SortMenuItem(stringResource(Res.string.sort_duration), SongLibraryViewModel.SortOrder.DURATION, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
+                                SortMenuItem(stringResource(Res.string.sort_energy), SongLibraryViewModel.SortOrder.ENERGY, successState?.sortOrder) { viewModel.onSortOrderChanged(it); showSortMenu = false }
                             }
                         }
                         TooltipBox(
@@ -138,37 +135,37 @@ fun SongLibraryScreen(
                     ) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Delete Selected Songs") } },
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_bulk_delete)) } },
                             state = rememberTooltipState()
                         ) {
-                            BulkActionItem(Icons.Default.Delete, "Delete", MaterialTheme.colorScheme.error) {
+                            BulkActionItem(Icons.Default.Delete, stringResource(Res.string.action_delete), MaterialTheme.colorScheme.error) {
                                 viewModel.deleteSelected()
                             }
                         }
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Set Status: READY") } },
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_bulk_ready)) } },
                             state = rememberTooltipState()
                         ) {
-                            BulkActionItem(Icons.Default.CheckCircle, "Ready", Color(0xFF4CAF50)) {
+                            BulkActionItem(Icons.Default.CheckCircle, stringResource(Res.string.status_ready), Color(0xFF4CAF50)) {
                                 viewModel.updateSelectedStatus("READY")
                             }
                         }
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Set Status: REHEARSAL") } },
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_bulk_rehearsal)) } },
                             state = rememberTooltipState()
                         ) {
-                            BulkActionItem(Icons.Default.History, "Rehearsal", Color(0xFFFFC107)) {
+                            BulkActionItem(Icons.Default.History, stringResource(Res.string.status_rehearsal), Color(0xFFFFC107)) {
                                 viewModel.updateSelectedStatus("REHEARSAL")
                             }
                         }
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text("Set Status: DRAFT") } },
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_bulk_draft)) } },
                             state = rememberTooltipState()
                         ) {
-                            BulkActionItem(Icons.Default.EditNote, "Draft", Color(0xFFF44336)) {
+                            BulkActionItem(Icons.Default.EditNote, stringResource(Res.string.status_draft), Color(0xFFF44336)) {
                                 viewModel.updateSelectedStatus("DRAFT")
                             }
                         }
@@ -201,10 +198,10 @@ fun SongLibraryScreen(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        StatusFilterChip("All", SongLibraryViewModel.StatusFilter.ALL, successState?.statusFilter) { viewModel.onStatusFilterChanged(it) }
-                        StatusFilterChip("Ready", SongLibraryViewModel.StatusFilter.READY, successState?.statusFilter, Color(0xFF4CAF50)) { viewModel.onStatusFilterChanged(it) }
-                        StatusFilterChip("Rehearsal", SongLibraryViewModel.StatusFilter.REHEARSAL, successState?.statusFilter, Color(0xFFFFC107)) { viewModel.onStatusFilterChanged(it) }
-                        StatusFilterChip("Draft", SongLibraryViewModel.StatusFilter.DRAFT, successState?.statusFilter, Color(0xFFF44336)) { viewModel.onStatusFilterChanged(it) }
+                        StatusFilterChip(stringResource(Res.string.status_all), SongLibraryViewModel.StatusFilter.ALL, successState?.statusFilter, tooltip = stringResource(Res.string.tooltip_filter_status_all)) { viewModel.onStatusFilterChanged(it) }
+                        StatusFilterChip(stringResource(Res.string.status_ready), SongLibraryViewModel.StatusFilter.READY, successState?.statusFilter, Color(0xFF4CAF50), tooltip = stringResource(Res.string.tooltip_filter_status_ready)) { viewModel.onStatusFilterChanged(it) }
+                        StatusFilterChip(stringResource(Res.string.status_rehearsal), SongLibraryViewModel.StatusFilter.REHEARSAL, successState?.statusFilter, Color(0xFFFFC107), tooltip = stringResource(Res.string.tooltip_filter_status_rehearsal)) { viewModel.onStatusFilterChanged(it) }
+                        StatusFilterChip(stringResource(Res.string.status_draft), SongLibraryViewModel.StatusFilter.DRAFT, successState?.statusFilter, Color(0xFFF44336), tooltip = stringResource(Res.string.tooltip_filter_status_draft)) { viewModel.onStatusFilterChanged(it) }
                     }
                 }
 
@@ -253,24 +250,40 @@ fun SongLibraryScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StatusFilterChip(
     label: String,
     filter: SongLibraryViewModel.StatusFilter,
     currentFilter: SongLibraryViewModel.StatusFilter?,
     dotColor: Color? = null,
+    tooltip: String? = null,
     onClick: (SongLibraryViewModel.StatusFilter) -> Unit
 ) {
     val selected = filter == currentFilter
-    SuggestionChip(
-        onClick = { onClick(filter) },
-        label = { Text(label, fontSize = 11.sp) },
-        icon = { if (dotColor != null) Box(Modifier.size(8.dp).background(dotColor, CircleShape)) },
-        colors = SuggestionChipDefaults.suggestionChipColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-            labelColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val chip = @Composable {
+        SuggestionChip(
+            onClick = { onClick(filter) },
+            label = { Text(label, fontSize = 11.sp) },
+            icon = { if (dotColor != null) Box(Modifier.size(8.dp).background(dotColor, CircleShape)) },
+            colors = SuggestionChipDefaults.suggestionChipColors(
+                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                labelColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+            )
         )
-    )
+    }
+
+    if (tooltip != null) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = { PlainTooltip { Text(tooltip) } },
+            state = rememberTooltipState()
+        ) {
+            chip()
+        }
+    } else {
+        chip()
+    }
 }
 
 @Composable
@@ -326,6 +339,13 @@ private fun SongItem(
         else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
     }
 
+    val statusText = when(song.status()) {
+        "READY" -> stringResource(Res.string.status_ready)
+        "REHEARSAL" -> stringResource(Res.string.status_rehearsal)
+        "DRAFT" -> stringResource(Res.string.status_draft)
+        else -> ""
+    }
+
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -366,12 +386,18 @@ private fun SongItem(
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .width(6.dp)
-                            .height(60.dp)
-                            .background(statusColor)
-                    )
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(statusText) } },
+                        state = rememberTooltipState()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(6.dp)
+                                .height(60.dp)
+                                .background(statusColor)
+                        )
+                    }
                 }
 
                 Row(

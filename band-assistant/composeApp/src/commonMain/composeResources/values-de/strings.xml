@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Band Assistant</string>
+    <string name="app_name">Setlist Goat</string>
     <string name="nav_songs">Songs</string>
     <string name="nav_setlists">Setlists</string>
     <string name="nav_metronome">Metronom</string>
@@ -28,6 +28,8 @@
     <string name="action_create">Erstellen</string>
     <string name="action_close">Schließen</string>
     <string name="action_ok">OK</string>
+    <string name="action_select_all_caps">ALLE AUSWÄHLEN</string>
+    <string name="action_clear_caps">LÖSCHEN</string>
 
     <string name="song_library_title">Alle Songs</string>
     <string name="search_placeholder">Songs oder Interpreten suchen…</string>
@@ -44,24 +46,35 @@
     <string name="delete_song_title">Song löschen</string>
     <string name="delete_song_confirmation">Soll &quot;%1$s&quot; gelöscht werden? Alle Varianten werden ebenfalls entfernt.</string>
     <string name="variants_label">Varianten</string>
+    <string name="selection_count">Ausgewählt: %d</string>
 
     <string name="tooltip_share_export">Teilen oder Exportieren</string>
     <string name="tooltip_structure_cues">Struktur &amp; Hinweise</string>
     <string name="tooltip_edit_song">Song &amp; Varianten bearbeiten</string>
     <string name="tooltip_delete_song">Song löschen</string>
 
+    <!-- Statuses -->
+    <string name="status_ready">Fertig</string>
+    <string name="status_rehearsal">Probe</string>
+    <string name="status_draft">Entwurf</string>
+    <string name="status_all">alle</string>
+
+    <!-- Sorting -->
+    <string name="sort_duration">Dauer</string>
+    <string name="sort_energy">Energie</string>
+
     <string name="tooltip_cancel_selection">Auswahlmodus beenden</string>
     <string name="tooltip_select_all">Alle Songs in der Liste auswählen</string>
     <string name="tooltip_deselect_all">Alle Auswahlen aufheben</string>
     <string name="tooltip_sort_library">Liste sortieren</string>
     <string name="tooltip_filter_status_all">Alle Songs anzeigen</string>
-    <string name="tooltip_filter_status_ready">Nur READY Songs anzeigen</string>
-    <string name="tooltip_filter_status_rehearsal">Songs in REHEARSAL anzeigen</string>
-    <string name="tooltip_filter_status_draft">Nur DRAFT Songs anzeigen</string>
+    <string name="tooltip_filter_status_ready">Nur Fertig Songs anzeigen</string>
+    <string name="tooltip_filter_status_rehearsal">Songs in Probe anzeigen</string>
+    <string name="tooltip_filter_status_draft">Nur Entwurf Songs anzeigen</string>
     <string name="tooltip_bulk_delete">Ausgewählte Songs löschen</string>
-    <string name="tooltip_bulk_ready">READY-Status für alle Ausgewählten setzen</string>
-    <string name="tooltip_bulk_rehearsal">REHEARSAL-Status für alle Ausgewählten setzen</string>
-    <string name="tooltip_bulk_draft">DRAFT-Status für alle Ausgewählten setzen</string>
+    <string name="tooltip_bulk_ready">Fertig-Status für alle Ausgewählten setzen</string>
+    <string name="tooltip_bulk_rehearsal">Probe-Status für alle Ausgewählten setzen</string>
+    <string name="tooltip_bulk_draft">Entwurf-Status für alle Ausgewählten setzen</string>
 
     <string name="report_copy">📋 Bericht kopieren</string>
     <string name="report_share">📤 Berichtsdatei teilen</string>
@@ -110,6 +123,7 @@
     <string name="settings_title">Einstellungen</string>
     <string name="settings_appearance">Erscheinungsbild</string>
     <string name="settings_dark_mode">Dunkler Modus</string>
+    <string name="settings_dark_mode_subtitle">Midnight Studio Stil</string>
     <string name="settings_font_scale">Schriftgröße</string>
     <string name="settings_language">Sprache</string>
     <string name="settings_data_backup">Daten &amp; Sicherung</string>
@@ -120,9 +134,17 @@
     <string name="settings_show_chords">Akkorde anzeigen</string>
     <string name="settings_show_lyrics">Text anzeigen</string>
     <string name="settings_show_notes">Notizen anzeigen</string>
+    <string name="settings_display_options">Anzeigeoptionen</string>
+    <string name="settings_ui_show_chords">Akkorde in Songs</string>
+    <string name="settings_ui_show_lyrics">Text in Songs</string>
+    <string name="settings_ui_show_status_setlist">Status in Setlist</string>
+    <string name="settings_ui_show_energy_setlist">Energie in Setlist</string>
+    <string name="settings_report_date">Datum</string>
+    <string name="settings_report_structure">Abschnitte</string>
+    <string name="settings_report_duration">Dauer</string>
     <string name="settings_about">Über das Projekt</string>
     <string name="settings_about_description">Professionelles Werkzeug für aktive Musiker. Verwalten Sie Ihr Repertoire, erstellen Sie perfekte Setlists und halten Sie den Rhythmus mit unserem hochpräzisen Metronom.</string>
-    <string name="settings_version">Version %s</string>
+    <string name="settings_version">Version %1$s</string>
 
     <string name="metronome_title">Metronom</string>
     <string name="metronome_tap_tempo">TAP TEMPO</string>
