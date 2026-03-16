@@ -420,8 +420,14 @@ private fun SongItem(
                         song.artist()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)) }
                         
                         Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            song.bpm()?.let { SongChip("$it BPM") }
-                            song.key()?.let { SongChip(it) }
+                            val bpm = song.bpm()
+                            if (bpm != null && bpm > 0) {
+                                SongChip("$bpm BPM")
+                            }
+
+                            if (!song.key().isNullOrBlank()) {
+                                SongChip(song.key()!!)
+                            }
                             
                             if (song.durationSeconds() != null && song.durationSeconds()!! > 0) {
                                 val m = song.durationSeconds()!! / 60
@@ -429,10 +435,11 @@ private fun SongItem(
                                 SongChip("${m}:${s.toString().padStart(2, '0')}", Icons.Default.Timer)
                             }
 
-                            if (song.energyLevel() != null && song.energyLevel() != 5) {
+                            val energy = song.energyLevel()
+                            if (energy != null && energy > 0 && energy != 5) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Bolt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                                    Text(song.energyLevel().toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Text(energy.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -506,9 +513,10 @@ private fun VariantRow(variant: com.setlistgoat.domain.SongVariant, song: com.se
             Spacer(Modifier.width(8.dp))
             Text(variant.name(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             
-            if (variant.bpmOverride() != null) SongChip("${variant.bpmOverride()} BPM")
+            val bpm = variant.bpmOverride()
+            if (bpm != null && bpm > 0) SongChip("$bpm BPM")
             Spacer(Modifier.width(4.dp))
-            if (variant.keyOverride() != null) SongChip(variant.keyOverride()!!)
+            if (!variant.keyOverride().isNullOrBlank()) SongChip(variant.keyOverride()!!)
             
             val duration = variant.effectiveDuration(song)
             if (duration != null && duration > 0) {

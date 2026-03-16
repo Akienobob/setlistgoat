@@ -59,6 +59,7 @@
     <!-- Sorting -->
     <string name="sort_duration">Длительность</string>
     <string name="sort_energy">Драйв</string>
+    <string name="energy_label">Драйв</string>
 
     <string name="tooltip_cancel_selection">Выйти из режима выбора</string>
     <string name="tooltip_select_all">Выбрать все песни в списке</string>
@@ -116,6 +117,7 @@
     <string name="setlist_add_song_hint">Поиск песни для добавления…</string>
     <string name="setlist_add_label">Добавить заголовок (Сет 1, Антракт…)</string>
     <string name="setlist_item_remove">Удалить из списка</string>
+    <string name="setlist_smart_mixer">Умный миксер</string>
 
     <string name="settings_title">Настройки</string>
     <string name="settings_appearance">Внешний вид</string>
@@ -136,6 +138,8 @@
     <string name="settings_ui_show_lyrics">Текст в песнях</string>
     <string name="settings_ui_show_status_setlist">Статус в сет-листе</string>
     <string name="settings_ui_show_energy_setlist">Драйв в сет-листе</string>
+    <string name="settings_ui_show_bpm_setlist">BPM в сет-листе</string>
+    <string name="settings_ui_show_key_setlist">Тональность в сет-листе</string>
     <string name="settings_report_date">Дата</string>
     <string name="settings_report_structure">Секции</string>
     <string name="settings_report_duration">Длительность</string>
@@ -147,4 +151,11 @@
     <string name="metronome_tap_tempo">TAP TEMPO</string>
     <string name="metronome_start">СТАРТ</string>
     <string name="metronome_stop">СТОП</string>
+
+    <!-- Подсказки для Сет-листов -->
+    <string name="tooltip_add_label">Добавить заголовок (напр. Сет 1)</string>
+    <string name="tooltip_setlist_more">Опции (Отчет, Экспорт, Удаление)</string>
+    <string name="tooltip_edit_item_notes">Править заметки к исполнению</string>
+    <string name="tooltip_remove_item">Удалить из списка</string>
+    <string name="tooltip_drag_handle">Зажмите для перетаскивания</string>
 </resources>

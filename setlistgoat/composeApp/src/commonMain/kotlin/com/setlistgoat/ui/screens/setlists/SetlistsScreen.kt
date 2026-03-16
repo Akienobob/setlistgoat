@@ -1,5 +1,6 @@
 package com.setlistgoat.ui.screens.setlists
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -7,15 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items // Добавлен отсутствующий импорт
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.NoteAdd
-import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -170,7 +169,7 @@ private fun SetlistListScreen(
 
         AlertDialog(
             onDismissRequest = { showRandomDialog = false },
-            title = { Text("Smart Mixer (Random)") },
+            title = { Text(stringResource(Res.string.setlist_smart_mixer)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -219,8 +218,14 @@ private fun SetlistListScreen(
             TopAppBar(
                 title = { Text(stringResource(Res.string.setlists_title), color = MaterialTheme.colorScheme.onSurface) },
                 actions = {
-                    IconButton(onClick = { showRandomDialog = true }) {
-                        Icon(Icons.Default.AutoAwesome, "Smart Mixer", tint = MaterialTheme.colorScheme.primary)
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.setlist_smart_mixer)) } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { showRandomDialog = true }) {
+                            Icon(Icons.Default.AutoAwesome, stringResource(Res.string.setlist_smart_mixer), tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     TextButton(onClick = { showCreateDialog = true }) {
                         Text(stringResource(Res.string.action_new_setlist).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -326,8 +331,14 @@ private fun SetlistCard(
             }
             
             Box {
-                IconButton(onClick = { showShareMenu = true }) {
-                    Icon(Icons.Default.Share, stringResource(Res.string.tooltip_share_export), tint = MaterialTheme.colorScheme.primary)
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_share_export)) } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = { showShareMenu = true }) {
+                        Icon(Icons.Default.Share, stringResource(Res.string.tooltip_share_export), tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
                 DropdownMenu(
                     expanded = showShareMenu,
@@ -362,8 +373,14 @@ private fun SetlistCard(
                 }
             }
 
-            IconButton(onClick = { showDeleteDialog = true }) {
-                Icon(Icons.Default.Delete, stringResource(Res.string.action_delete), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                tooltip = { PlainTooltip { Text(stringResource(Res.string.action_delete)) } },
+                state = rememberTooltipState()
+            ) {
+                IconButton(onClick = { showDeleteDialog = true }) {
+                    Icon(Icons.Default.Delete, stringResource(Res.string.action_delete), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                }
             }
         }
     }
@@ -442,7 +459,7 @@ private fun SetlistDetailScreen(
                 Button(
                     onClick = { onAddLabel(labelText); labelText = ""; showAddLabelDialog = false },
                     enabled = labelText.isNotBlank()
-                ) { Text(stringResource(Res.string.action_add_song)) }
+                ) { Text(stringResource(Res.string.action_save)) }
             },
             dismissButton = {
                 TextButton(onClick = { showAddLabelDialog = false }) { Text(stringResource(Res.string.action_cancel)) }
@@ -461,20 +478,44 @@ private fun SetlistDetailScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back))
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.action_back)) } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.action_back))
+                        }
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showAddSongDialog = true }) {
-                        Icon(Icons.Default.Add, stringResource(Res.string.action_add_song))
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.action_add_song)) } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { showAddSongDialog = true }) {
+                            Icon(Icons.Default.Add, stringResource(Res.string.action_add_song))
+                        }
                     }
-                    IconButton(onClick = { showAddLabelDialog = true }) {
-                        Icon(Icons.AutoMirrored.Filled.NoteAdd, stringResource(Res.string.setlist_add_label))
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_add_label)) } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { showAddLabelDialog = true }) {
+                            Icon(Icons.AutoMirrored.Filled.Label, stringResource(Res.string.tooltip_add_label))
+                        }
                     }
                     Box {
-                        IconButton(onClick = { showSettingsMenu = true }) {
-                            Icon(Icons.Default.MoreVert, "More")
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_setlist_more)) } },
+                            state = rememberTooltipState()
+                        ) {
+                            IconButton(onClick = { showSettingsMenu = true }) {
+                                Icon(Icons.Default.MoreVert, "More")
+                            }
                         }
                         DropdownMenu(expanded = showSettingsMenu, onDismissRequest = { showSettingsMenu = false }) {
                             DropdownMenuItem(
@@ -532,6 +573,7 @@ private fun SetlistDetailScreen(
                 items = state.items,
                 allSongs = state.availableSongs,
                 songVariants = state.songVariants,
+                appViewModel = appViewModel,
                 onMove = onMove,
                 onCommit = onCommitReorder,
                 modifier = Modifier.weight(1f),
@@ -549,6 +591,7 @@ private fun ReorderableList(
     items: List<SetlistItem>,
     allSongs: List<Song>,
     songVariants: Map<Long, List<SongVariant>>,
+    appViewModel: AppViewModel,
     onMove: (Int, Int) -> Unit,
     onCommit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -611,6 +654,7 @@ private fun ReorderableList(
                     song = song,
                     variant = currentVariant,
                     availableVariants = variants,
+                    appViewModel = appViewModel,
                     isDragging = isDragging,
                     onRemove = { onRemove(item.id()) },
                     onUpdateNotes = { onUpdateItemNotes(item.id(), it) },
@@ -622,12 +666,14 @@ private fun ReorderableList(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SetlistItemRow(
     item: SetlistItem, 
     song: Song?,
     variant: SongVariant?,
     availableVariants: List<SongVariant>,
+    appViewModel: AppViewModel,
     isDragging: Boolean,
     onRemove: () -> Unit,
     onUpdateNotes: (String) -> Unit,
@@ -635,74 +681,145 @@ private fun SetlistItemRow(
     onSongClick: (Long) -> Unit
 ) {
     val isLabel = item.itemType() == SetlistItem.ItemType.HEADER
+    val settingsService = appViewModel.context.settingsService()
     
+    val showBpmInSetlist = settingsService.getBoolean("ui.showBpmInSetlist", true)
+    val showKeyInSetlist = settingsService.getBoolean("ui.showKeyInSetlist", true)
+    val showEnergyInSetlist = settingsService.getBoolean("ui.showEnergyInSetlist", true)
+    val showStatusInSetlist = settingsService.getBoolean("ui.showStatusInSetlist", true)
+
+    var showNotesField by remember { mutableStateOf(!item.performanceNotes().isNullOrBlank() && !isLabel) }
+    var notesText by remember { mutableStateOf(item.performanceNotes() ?: "") }
+
+    val statusColor = song?.let { s ->
+        when(s.status()) {
+            "READY" -> Color(0xFF4CAF50)
+            "REHEARSAL" -> Color(0xFFFFC107)
+            "DRAFT" -> Color(0xFFF44336)
+            else -> Color.Transparent
+        }
+    } ?: Color.Transparent
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(if (isDragging) 8.dp else 0.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isLabel) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) 
+            containerColor = if (isLabel) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) 
                              else MaterialTheme.colorScheme.surfaceVariant
         ),
-        border = if (isLabel) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)) else null
+        border = if (isLabel) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)) else null
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.DragHandle, 
-                    null, 
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                    modifier = Modifier.padding(end = 8.dp)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!isLabel && showStatusInSetlist && statusColor != Color.Transparent) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(60.dp)
+                        .background(statusColor)
                 )
+            }
 
-                Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.padding(12.dp).weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_drag_handle)) } },
+                        state = rememberTooltipState()
+                    ) {
+                        Icon(
+                            Icons.Default.DragHandle, 
+                            null, 
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    }
+
                     if (isLabel) {
-                        Text(item.performanceNotes() ?: "", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { song?.let { onSongClick(it.id()) } }) {
-                            Text(song?.title() ?: "Unknown", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(8.dp))
-                            song?.artist()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)) }
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Text(
+                                item.performanceNotes()?.uppercase() ?: "", 
+                                style = MaterialTheme.typography.titleSmall, 
+                                fontWeight = FontWeight.ExtraBold, 
+                                color = MaterialTheme.colorScheme.primary,
+                                letterSpacing = 2.sp
+                            )
                         }
-                        
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                            val effectiveBpm = variant?.bpmOverride() ?: song?.bpm()
-                            if (effectiveBpm != null) {
-                                Text("$effectiveBpm BPM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    } else {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { song?.let { onSongClick(it.id()) } }) {
+                                Text(song?.title() ?: "Unknown", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(8.dp))
+                                song?.artist()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)) }
                             }
                             
-                            val duration = variant?.durationSeconds() ?: song?.durationSeconds() ?: 0
-                            if (duration > 0) {
-                                val m = duration / 60
-                                val s = duration % 60
-                                Text("${m}:${s.toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                                val effectiveBpm = variant?.bpmOverride() ?: song?.bpm()
+                                val effectiveKey = variant?.keyOverride() ?: song?.key()
+                                val energyLevel = song?.energyLevel() ?: 0
 
-                            if (availableVariants.size > 1) {
-                                Spacer(Modifier.width(16.dp))
-                                var expanded by remember { mutableStateOf(false) }
-                                Box {
+                                if (showBpmInSetlist && effectiveBpm != null && effectiveBpm > 0) {
+                                    Text("$effectiveBpm BPM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+
+                                if (showKeyInSetlist && !effectiveKey.isNullOrBlank()) {
                                     Surface(
-                                        onClick = { expanded = true },
                                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                        shape = MaterialTheme.shapes.extraSmall
+                                        shape = MaterialTheme.shapes.extraSmall,
+                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
                                     ) {
-                                        Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(variant?.name() ?: "Original", style = MaterialTheme.typography.labelSmall)
-                                            Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(14.dp))
-                                        }
-                                    }
-                                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                        DropdownMenuItem(
-                                            text = { Text("Original") },
-                                            onClick = { onUpdateVariant(null); expanded = false }
+                                        Text(
+                                            effectiveKey, 
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall, 
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
                                         )
-                                        availableVariants.filter { it.name() != "Original" }.forEach { v ->
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                
+                                if (showEnergyInSetlist && energyLevel > 0 && energyLevel != 5) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Bolt, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.secondary)
+                                        Text("$energyLevel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                }
+
+                                val duration = variant?.durationSeconds() ?: song?.durationSeconds() ?: 0
+                                if (duration > 0) {
+                                    val m = duration / 60
+                                    val s = duration % 60
+                                    Text("${m}:${s.toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                }
+
+                                if (availableVariants.size > 1) {
+                                    Spacer(Modifier.width(16.dp))
+                                    var expanded by remember { mutableStateOf(false) }
+                                    Box {
+                                        Surface(
+                                            onClick = { expanded = true },
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                            shape = MaterialTheme.shapes.extraSmall
+                                        ) {
+                                            Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(variant?.name() ?: "Original", style = MaterialTheme.typography.labelSmall)
+                                                Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                             DropdownMenuItem(
-                                                text = { Text(v.name()) },
-                                                onClick = { onUpdateVariant(v.id()); expanded = false }
+                                                text = { Text("Original") },
+                                                onClick = { onUpdateVariant(null); expanded = false }
                                             )
+                                            availableVariants.filter { it.name() != "Original" }.forEach { v ->
+                                                DropdownMenuItem(
+                                                    text = { Text(v.name()) },
+                                                    onClick = { onUpdateVariant(v.id()); expanded = false }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -711,28 +828,63 @@ private fun SetlistItemRow(
                     }
                 }
 
-                IconButton(onClick = onRemove) {
-                    Icon(Icons.Default.RemoveCircleOutline, stringResource(Res.string.setlist_item_remove), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                if (!isLabel) {
+                    AnimatedVisibility(visible = showNotesField) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextField(
+                                value = notesText,
+                                onValueChange = { notesText = it },
+                                modifier = Modifier.weight(1f),
+                                placeholder = { Text("Item specific notes / directions...", fontSize = 12.sp) },
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                    unfocusedIndicatorColor = Color.Transparent
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { onUpdateNotes(notesText) })
+                            )
+                            if (notesText != (item.performanceNotes() ?: "")) {
+                                IconButton(onClick = { onUpdateNotes(notesText) }) {
+                                    Icon(Icons.Default.Save, "Save notes", tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            if (!isLabel) {
-                var notesText by remember { mutableStateOf(item.performanceNotes() ?: "") }
-                TextField(
-                    value = notesText,
-                    onValueChange = { notesText = it },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    placeholder = { Text("Item specific notes / directions...", fontSize = 12.sp) },
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onUpdateNotes(notesText) })
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
+                if (!isLabel) {
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_edit_item_notes)) } },
+                        state = rememberTooltipState()
+                    ) {
+                        IconButton(onClick = { showNotesField = !showNotesField }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Notes,
+                                contentDescription = stringResource(Res.string.tooltip_edit_item_notes),
+                                tint = if (notesText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            )
+                        }
+                    }
+                }
+
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_remove_item)) } },
+                    state = rememberTooltipState()
+                ) {
+                    IconButton(onClick = onRemove) {
+                        Icon(Icons.Default.RemoveCircleOutline, stringResource(Res.string.setlist_item_remove), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                    }
+                }
             }
         }
     }

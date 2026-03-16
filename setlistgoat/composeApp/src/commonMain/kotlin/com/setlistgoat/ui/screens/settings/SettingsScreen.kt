@@ -99,6 +99,18 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                     defaultValue = true,
                     settingsService = settingsService
                 )
+                SettingsCheckboxItem(
+                    title = stringResource(Res.string.settings_ui_show_bpm_setlist),
+                    settingsKey = "ui.showBpmInSetlist",
+                    defaultValue = true,
+                    settingsService = settingsService
+                )
+                SettingsCheckboxItem(
+                    title = stringResource(Res.string.settings_ui_show_key_setlist),
+                    settingsKey = "ui.showKeyInSetlist",
+                    defaultValue = true,
+                    settingsService = settingsService
+                )
             }
 
             // --- Report Configuration ---

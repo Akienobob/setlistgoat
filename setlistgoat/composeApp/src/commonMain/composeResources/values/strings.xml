@@ -60,6 +60,7 @@
     <!-- Sorting -->
     <string name="sort_duration">Duration</string>
     <string name="sort_energy">Energy</string>
+    <string name="energy_label">Energy</string>
 
     <!-- New Tooltips & Selection -->
     <string name="tooltip_cancel_selection">Cancel selection mode</string>
@@ -118,6 +119,7 @@
     <string name="setlist_add_song_hint">Search songs to add…</string>
     <string name="setlist_add_label">Add header (Set 1, Intermission…)</string>
     <string name="setlist_item_remove">Remove from list</string>
+    <string name="setlist_smart_mixer">Smart Mixer</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
@@ -138,6 +140,8 @@
     <string name="settings_ui_show_lyrics">Show Lyrics in Songs</string>
     <string name="settings_ui_show_status_setlist">Show Status in Setlist</string>
     <string name="settings_ui_show_energy_setlist">Show Energy in Setlist</string>
+    <string name="settings_ui_show_bpm_setlist">Show BPM in Setlist</string>
+    <string name="settings_ui_show_key_setlist">Show Key in Setlist</string>
     <string name="settings_report_date">Date</string>
     <string name="settings_report_structure">Structure</string>
     <string name="settings_report_duration">Duration</string>
@@ -149,4 +153,11 @@
     <string name="metronome_tap_tempo">TAP TEMPO</string>
     <string name="metronome_start">START</string>
     <string name="metronome_stop">STOP</string>
+
+    <!-- New tooltips for Setlists -->
+    <string name="tooltip_add_label">Add Header (e.g. Set 1)</string>
+    <string name="tooltip_setlist_more">More options (Report, Export, Delete)</string>
+    <string name="tooltip_edit_item_notes">Edit performance notes</string>
+    <string name="tooltip_remove_item">Remove from setlist</string>
+    <string name="tooltip_drag_handle">Long press to reorder</string>
 </resources>

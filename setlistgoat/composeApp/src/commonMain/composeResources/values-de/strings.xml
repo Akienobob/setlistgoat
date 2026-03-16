@@ -62,6 +62,7 @@
     <!-- Sorting -->
     <string name="sort_duration">Dauer</string>
     <string name="sort_energy">Energie</string>
+    <string name="energy_label">Energie</string>
 
     <string name="tooltip_cancel_selection">Auswahlmodus beenden</string>
     <string name="tooltip_select_all">Alle Songs in der Liste auswählen</string>
@@ -139,6 +140,8 @@
     <string name="settings_ui_show_lyrics">Text in Songs</string>
     <string name="settings_ui_show_status_setlist">Status in Setlist</string>
     <string name="settings_ui_show_energy_setlist">Energie in Setlist</string>
+    <string name="settings_ui_show_bpm_setlist">BPM in Setliste</string>
+    <string name="settings_ui_show_key_setlist">Tonart in Setliste</string>
     <string name="settings_report_date">Datum</string>
     <string name="settings_report_structure">Abschnitte</string>
     <string name="settings_report_duration">Dauer</string>
