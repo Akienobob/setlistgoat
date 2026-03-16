@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Setlist Goat</string>
+    <string name="nav_songs">Songs</string>
+    <string name="nav_setlists">Setlists</string>
+    <string name="nav_metronome">Metronom</string>
+    <string name="nav_settings">Einstellungen</string>
+
+    <!-- Section Types -->
+    <string name="section_intro">Intro</string>
+    <string name="section_verse">Verse</string>
+    <string name="section_pre_chorus">Pre-Chorus</string>
+    <string name="section_chorus">Chorus</string>
+    <string name="section_bridge">Bridge</string>
+    <string name="section_solo">Solo</string>
+    <string name="section_instrumental">Instrumental</string>
+    <string name="section_outro">Outro</string>
+    <string name="section_modulation">Modulation</string>
+
+    <string name="action_save">Speichern</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="action_add_song">Song hinzufügen</string>
+    <string name="action_add_song_caps">SONG HINZUFÜGEN</string>
+    <string name="action_new_setlist">Neue Setlist</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_create">Erstellen</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_ok">OK</string>
+    <string name="action_select_all_caps">ALLE AUSWÄHLEN</string>
+    <string name="action_clear_caps">LÖSCHEN</string>
+
+    <string name="song_library_title">Alle Songs</string>
+    <string name="search_placeholder">Songs oder Interpreten suchen…</string>
+    <string name="empty_songs_message">Noch keine Songs</string>
+    <string name="error_prefix">Fehler: %s</string>
+
+    <string name="song_title">Titel</string>
+    <string name="song_title_required">Titel*</string>
+    <string name="artist">Interpret / Komponist</string>
+    <string name="bpm">BPM</string>
+    <string name="key">Tonart</string>
+    <string name="notes">Notizen</string>
+
+    <string name="delete_song_title">Song löschen</string>
+    <string name="delete_song_confirmation">Soll &quot;%1$s&quot; gelöscht werden? Alle Varianten werden ebenfalls entfernt.</string>
+    <string name="variants_label">Varianten</string>
+    <string name="selection_count">Ausgewählt: %d</string>
+
+    <string name="tooltip_share_export">Teilen oder Exportieren</string>
+    <string name="tooltip_structure_cues">Struktur &amp; Hinweise</string>
+    <string name="tooltip_edit_song">Song &amp; Varianten bearbeiten</string>
+    <string name="tooltip_delete_song">Song löschen</string>
+
+    <!-- Statuses -->
+    <string name="status_ready">Fertig</string>
+    <string name="status_rehearsal">Probe</string>
+    <string name="status_draft">Entwurf</string>
+    <string name="status_all">alle</string>
+
+    <!-- Sorting -->
+    <string name="sort_duration">Dauer</string>
+    <string name="sort_energy">Energie</string>
+
+    <string name="tooltip_cancel_selection">Auswahlmodus beenden</string>
+    <string name="tooltip_select_all">Alle Songs in der Liste auswählen</string>
+    <string name="tooltip_deselect_all">Alle Auswahlen aufheben</string>
+    <string name="tooltip_sort_library">Liste sortieren</string>
+    <string name="tooltip_filter_status_all">Alle Songs anzeigen</string>
+    <string name="tooltip_filter_status_ready">Nur Fertig Songs anzeigen</string>
+    <string name="tooltip_filter_status_rehearsal">Songs in Probe anzeigen</string>
+    <string name="tooltip_filter_status_draft">Nur Entwurf Songs anzeigen</string>
+    <string name="tooltip_bulk_delete">Ausgewählte Songs löschen</string>
+    <string name="tooltip_bulk_ready">Fertig-Status für alle Ausgewählten setzen</string>
+    <string name="tooltip_bulk_rehearsal">Probe-Status für alle Ausgewählten setzen</string>
+    <string name="tooltip_bulk_draft">Entwurf-Status für alle Ausgewählten setzen</string>
+
+    <string name="report_copy">📋 Bericht kopieren</string>
+    <string name="report_share">📤 Berichtsdatei teilen</string>
+    <string name="report_print">🖨️ Drucken / Als PDF speichern</string>
+    <string name="report_save">💾 Bericht auf Festplatte speichern</string>
+
+    <string name="editor_new_song">Neuer Song</string>
+    <string name="editor_edit_song">Song bearbeiten</string>
+    <string name="editor_save_new">SPEICHERN &amp; NEU</string>
+    <string name="editor_to_sections">ZU SEKTIONEN</string>
+    <string name="editor_save_exit">SPEICHERN &amp; BEENDEN</string>
+    <string name="editor_set_default_artist">Als Standard für neue Songs verwenden</string>
+    <string name="editor_magic_parse">MAGIC PARSE</string>
+    <string name="editor_clear_parsed">LÖSCHEN</string>
+    <string name="editor_sections_detected">Sektionen erkannt: %d. Sie werden beim Speichern zur Struktur hinzugefügt.</string>
+    <string name="editor_song_variants_caps">SONG-VARIANTEN</string>
+    <string name="editor_add_variant">VARIANTE HINZUFÜGEN</string>
+    <string name="editor_no_variants">Noch keine Varianten erstellt. Fügen Sie welche für verschiedene Tonarten oder Tempos hinzu.</string>
+    <string name="editor_duplicate_title">Song existiert bereits</string>
+    <string name="editor_notes_placeholder">Allgemeine Notizen / Lyrics für Magic Parse</string>
+    <string name="editor_create_as_variant">Als Variante erstellen</string>
+
+    <string name="variant_new_name_title">Neuer Variantenname</string>
+    <string name="variant_name_placeholder">z.B. Acoustic, Radio Edit</string>
+    <string name="variant_edit_title">Variante bearbeiten</string>
+    <string name="variant_name_label">Variantenname</string>
+    <string name="variant_bpm_override">Benutzerdefiniertes BPM</string>
+    <string name="variant_notes_lyrics">Varianten-Notizen / Lyrics</string>
+    <string name="variant_magic_parse_exp">MAGIC PARSE (Experimentell)</string>
+    <string name="variant_make_main">Zur Hauptvariante machen</string>
+
+    <string name="key_major_label">Dur</string>
+    <string name="key_minor_label">Moll</string>
+    <string name="key_clear">Löschen</string>
+
+    <string name="setlists_title">Setlists</string>
+    <string name="setlist_new_name">Neuer Setlist-Name</string>
+    <string name="setlist_empty">Noch keine Setlists. Erstellen Sie Ihre erste!</string>
+    <string name="setlist_delete_title">Setlist löschen</string>
+    <string name="setlist_delete_confirm">Sind Sie sicher, dass Sie &quot;%s&quot; löschen möchten?</string>
+    <string name="setlist_total_time">Gesamtzeit: %s</string>
+    <string name="setlist_add_song_hint">Songs zum Hinzufügen suchen…</string>
+    <string name="setlist_add_label">Header hinzufügen (Set 1, Pause…)</string>
+    <string name="setlist_item_remove">Aus Liste entfernen</string>
+
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_appearance">Erscheinungsbild</string>
+    <string name="settings_dark_mode">Dunkler Modus</string>
+    <string name="settings_dark_mode_subtitle">Midnight Studio Stil</string>
+    <string name="settings_font_scale">Schriftgröße</string>
+    <string name="settings_language">Sprache</string>
+    <string name="settings_data_backup">Daten &amp; Sicherung</string>
+    <string name="settings_export_db">Datenbank exportieren (JSON)</string>
+    <string name="settings_import_db">Datenbank importieren (JSON)</string>
+    <string name="settings_import_warning">Warnung: Dies wird aktuelle Daten überschreiben!</string>
+    <string name="settings_report_config">Berichtskonfiguration</string>
+    <string name="settings_show_chords">Akkorde anzeigen</string>
+    <string name="settings_show_lyrics">Text anzeigen</string>
+    <string name="settings_show_notes">Notizen anzeigen</string>
+    <string name="settings_display_options">Anzeigeoptionen</string>
+    <string name="settings_ui_show_chords">Akkorde in Songs</string>
+    <string name="settings_ui_show_lyrics">Text in Songs</string>
+    <string name="settings_ui_show_status_setlist">Status in Setlist</string>
+    <string name="settings_ui_show_energy_setlist">Energie in Setlist</string>
+    <string name="settings_report_date">Datum</string>
+    <string name="settings_report_structure">Abschnitte</string>
+    <string name="settings_report_duration">Dauer</string>
+    <string name="settings_about">Über das Projekt</string>
+    <string name="settings_about_description">Professionelles Werkzeug für aktive Musiker. Verwalten Sie Ihr Repertoire, erstellen Sie perfekte Setlists und halten Sie den Rhythmus mit unserem hochpräzisen Metronom.</string>
+    <string name="settings_version">Version %1$s</string>
+
+    <string name="metronome_title">Metronom</string>
+    <string name="metronome_tap_tempo">TAP TEMPO</string>
+    <string name="metronome_start">START</string>
+    <string name="metronome_stop">STOP</string>
+</resources>

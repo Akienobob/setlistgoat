@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Setlist Goat</string>
+    <string name="nav_songs">Песни</string>
+    <string name="nav_setlists">Сет-листы</string>
+    <string name="nav_metronome">Метроном</string>
+    <string name="nav_settings">Настройки</string>
+
+    <string name="section_intro">Вступление</string>
+    <string name="section_verse">Куплет</string>
+    <string name="section_pre_chorus">Пре-хорус</string>
+    <string name="section_chorus">Припев</string>
+    <string name="section_bridge">Бридж</string>
+    <string name="section_solo">Соло</string>
+    <string name="section_instrumental">Проигрыш</string>
+    <string name="section_outro">Финал</string>
+    <string name="section_modulation">Модуляция</string>
+
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_edit">Правка</string>
+    <string name="action_add_song">Добавить песню</string>
+    <string name="action_add_song_caps">ДОБАВИТЬ ПЕСНЮ</string>
+    <string name="action_new_setlist">Новый сет-лист</string>
+    <string name="action_back">Назад</string>
+    <string name="action_create">Создать</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_ok">ОК</string>
+    <string name="action_select_all_caps">ВЫБРАТЬ ВСЕ</string>
+    <string name="action_clear_caps">ОЧИСТИТЬ</string>
+
+    <string name="song_library_title">Все песни</string>
+    <string name="search_placeholder">Поиск песен или артистов…</string>
+    <string name="empty_songs_message">Список песен пуст</string>
+    <string name="error_prefix">Ошибка: %s</string>
+    <string name="song_title">Название</string>
+    <string name="song_title_required">Название*</string>
+    <string name="artist">Автор / Композитор</string>
+    <string name="bpm">BPM</string>
+    <string name="key">Тональность</string>
+    <string name="notes">Заметки</string>
+    <string name="delete_song_title">Удаление песни</string>
+    <string name="delete_song_confirmation">Удалить песню &quot;%1$s&quot;? Все варианты также будут удалены.</string>
+    <string name="variants_label">Варианты</string>
+    <string name="selection_count">Выбрано: %d</string>
+
+    <string name="tooltip_share_export">Поделиться или экспорт</string>
+    <string name="tooltip_structure_cues">Структура и подсказки</string>
+    <string name="tooltip_edit_song">Редактировать песню</string>
+    <string name="tooltip_delete_song">Удалить песню</string>
+
+    <!-- Statuses -->
+    <string name="status_ready">готово</string>
+    <string name="status_rehearsal">в процессе</string>
+    <string name="status_draft">набросок</string>
+    <string name="status_all">все</string>
+
+    <!-- Sorting -->
+    <string name="sort_duration">Длительность</string>
+    <string name="sort_energy">Драйв</string>
+
+    <string name="tooltip_cancel_selection">Выйти из режима выбора</string>
+    <string name="tooltip_select_all">Выбрать все песни в списке</string>
+    <string name="tooltip_deselect_all">Сбросить всё</string>
+    <string name="tooltip_sort_library">Сортировка списка</string>
+    <string name="tooltip_filter_status_all">Показать все песни</string>
+    <string name="tooltip_filter_status_ready">Только готовые</string>
+    <string name="tooltip_filter_status_rehearsal">Песни в процессе</string>
+    <string name="tooltip_filter_status_draft">Только наброски</string>
+    <string name="tooltip_bulk_delete">Удалить выбранные песни</string>
+    <string name="tooltip_bulk_ready">Отметить как готовые</string>
+    <string name="tooltip_bulk_rehearsal">В процессе</string>
+    <string name="tooltip_bulk_draft">Отметить как набросок</string>
+
+    <string name="report_copy">📋 Копировать текст</string>
+    <string name="report_share">📤 Поделиться файлом</string>
+    <string name="report_print">🖨️ Печать / PDF</string>
+    <string name="report_save">💾 Сохранить на диск</string>
+
+    <string name="editor_new_song">Новая песня</string>
+    <string name="editor_edit_song">Редактирование</string>
+    <string name="editor_save_new">СОХРАНИТЬ И НОВАЯ</string>
+    <string name="editor_to_sections">К СТРУКТУРЕ</string>
+    <string name="editor_save_exit">СОХРАНИТЬ И ВЫЙТИ</string>
+    <string name="editor_set_default_artist">По умолчанию для новых песен</string>
+    <string name="editor_magic_parse">MAGIC PARSE</string>
+    <string name="editor_clear_parsed">ОЧИСТИТЬ</string>
+    <string name="editor_sections_detected">Обнаружено секций: %d. Они будут добавлены при сохранении.</string>
+    <string name="editor_song_variants_caps">ВАРИАНТЫ ИСПОЛНЕНИЯ</string>
+    <string name="editor_add_variant">ДОБАВИТЬ ВАРИАНТ</string>
+    <string name="editor_no_variants">Вариантов пока нет. Создайте их для разных тональностей или темпов.</string>
+    <string name="editor_duplicate_title">Песня уже существует</string>
+    <string name="editor_notes_placeholder">Общие заметки / Текст для Magic Parse</string>
+    <string name="editor_create_as_variant">Создать как вариант</string>
+
+    <string name="variant_new_name_title">Название варианта</string>
+    <string name="variant_name_placeholder">напр. акустика, радио</string>
+    <string name="variant_edit_title">Правка варианта</string>
+    <string name="variant_name_label">Название варианта</string>
+    <string name="variant_bpm_override">Свой BPM</string>
+    <string name="variant_notes_lyrics">Заметки / Текст варианта</string>
+    <string name="variant_magic_parse_exp">MAGIC PARSE (Экспериментально)</string>
+    <string name="variant_make_main">Сделать главным</string>
+
+    <string name="key_major_label">Мажор</string>
+    <string name="key_minor_label">Минор</string>
+    <string name="key_clear">Очистить</string>
+
+    <string name="setlists_title">Сет-листы</string>
+    <string name="setlist_new_name">Название сет-листа</string>
+    <string name="setlist_empty">Сет-листов пока нет. Создайте свой первый список!</string>
+    <string name="setlist_delete_title">Удаление сет-листа</string>
+    <string name="setlist_delete_confirm">Вы уверены, что хотите удалить &quot;%s&quot;?</string>
+    <string name="setlist_total_time">Общее время: %s</string>
+    <string name="setlist_add_song_hint">Поиск песни для добавления…</string>
+    <string name="setlist_add_label">Добавить заголовок (Сет 1, Антракт…)</string>
+    <string name="setlist_item_remove">Удалить из списка</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_appearance">Внешний вид</string>
+    <string name="settings_dark_mode">Темная тема</string>
+    <string name="settings_dark_mode_subtitle">Стиль Midnight Studio</string>
+    <string name="settings_font_scale">Масштаб шрифта</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_data_backup">Данные и Бэкап</string>
+    <string name="settings_export_db">Экспорт базы (JSON)</string>
+    <string name="settings_import_db">Импорт базы (JSON)</string>
+    <string name="settings_import_warning">Внимание: это перезапишет текущие данные!</string>
+    <string name="settings_report_config">Настройка отчетов</string>
+    <string name="settings_show_chords">Показывать аккорды</string>
+    <string name="settings_show_lyrics">Показывать текст</string>
+    <string name="settings_show_notes">Показывать заметки</string>
+    <string name="settings_display_options">Опции отображения</string>
+    <string name="settings_ui_show_chords">Аккорды в песнях</string>
+    <string name="settings_ui_show_lyrics">Текст в песнях</string>
+    <string name="settings_ui_show_status_setlist">Статус в сет-листе</string>
+    <string name="settings_ui_show_energy_setlist">Драйв в сет-листе</string>
+    <string name="settings_report_date">Дата</string>
+    <string name="settings_report_structure">Секции</string>
+    <string name="settings_report_duration">Длительность</string>
+    <string name="settings_about">О проекте</string>
+    <string name="settings_about_description">Профессиональный инструмент для действующих музыкантов. Управляйте репертуаром, создавайте идеальные сет-листы и держите ритм под метроном.</string>
+    <string name="settings_version">Версия %1$s</string>
+
+    <string name="metronome_title">Метроном</string>
+    <string name="metronome_tap_tempo">TAP TEMPO</string>
+    <string name="metronome_start">СТАРТ</string>
+    <string name="metronome_stop">СТОП</string>
+</resources>
