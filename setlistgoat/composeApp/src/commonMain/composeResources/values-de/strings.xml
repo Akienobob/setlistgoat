@@ -64,6 +64,7 @@
     <string name="sort_energy">Energie</string>
     <string name="energy_label">Energie</string>
 
+    <!-- New Tooltips & Selection -->
     <string name="tooltip_cancel_selection">Auswahlmodus beenden</string>
     <string name="tooltip_select_all">Alle Songs in der Liste auswählen</string>
     <string name="tooltip_deselect_all">Alle Auswahlen aufheben</string>
@@ -76,6 +77,7 @@
     <string name="tooltip_bulk_ready">Fertig-Status für alle Ausgewählten setzen</string>
     <string name="tooltip_bulk_rehearsal">Probe-Status für alle Ausgewählten setzen</string>
     <string name="tooltip_bulk_draft">Entwurf-Status für alle Ausgewählten setzen</string>
+    <string name="tooltip_select_multiple">Mehrfachauswahl aktivieren</string>
 
     <string name="report_copy">📋 Bericht kopieren</string>
     <string name="report_share">📤 Berichtsdatei teilen</string>
@@ -120,6 +122,7 @@
     <string name="setlist_add_song_hint">Songs zum Hinzufügen suchen…</string>
     <string name="setlist_add_label">Header hinzufügen (Set 1, Pause…)</string>
     <string name="setlist_item_remove">Aus Liste entfernen</string>
+    <string name="setlist_smart_mixer">Smart Mixer</string>
 
     <string name="settings_title">Einstellungen</string>
     <string name="settings_appearance">Erscheinungsbild</string>
@@ -146,11 +149,18 @@
     <string name="settings_report_structure">Abschnitte</string>
     <string name="settings_report_duration">Dauer</string>
     <string name="settings_about">Über das Projekt</string>
-    <string name="settings_about_description">Professionelles Werkzeug für aktive Musiker. Verwalten Sie Ihr Repertoire, erstellen Sie perfekte Setlists und halten Sie den Rhythmus mit unserem hochpräzisen Metronom.</string>
+    <string name="settings_about_description">Professionelles Werkzeug für aktive Musiker. Verwalten Sie Ihr Repertoire, erstellen Sie perfekte Setlists und halten Sie den Rhythmus mit unserem hochpräзisen Metronom.</string>
     <string name="settings_version">Version %1$s</string>
 
     <string name="metronome_title">Metronom</string>
     <string name="metronome_tap_tempo">TAP TEMPO</string>
     <string name="metronome_start">START</string>
     <string name="metronome_stop">STOP</string>
+
+    <!-- New tooltips for Setlists -->
+    <string name="tooltip_add_label">Header hinzufügen (z.B. Set 1)</string>
+    <string name="tooltip_setlist_more">Mehr Optionen (Bericht, Export, Löschen)</string>
+    <string name="tooltip_edit_item_notes">Notizen bearbeiten</string>
+    <string name="tooltip_remove_item">Aus Setliste entfernen</string>
+    <string name="tooltip_drag_handle">Gedrückt halten zum Verschieben</string>
 </resources>

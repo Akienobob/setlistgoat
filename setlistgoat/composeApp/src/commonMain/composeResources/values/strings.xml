@@ -75,6 +75,7 @@
     <string name="tooltip_bulk_ready">Set READY status for all selected</string>
     <string name="tooltip_bulk_rehearsal">Set REHEARSAL status for all selected</string>
     <string name="tooltip_bulk_draft">Set DRAFT status for all selected</string>
+    <string name="tooltip_select_multiple">Select multiple songs</string>
 
     <string name="report_copy">📋 Copy report</string>
     <string name="report_share">📤 Share report file</string>

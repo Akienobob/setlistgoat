@@ -123,6 +123,11 @@ class SongLibraryViewModel(
 
     // --- Selection Logic ---
 
+    fun enterSelectionMode() {
+        val current = _state.value as? State.Success ?: return
+        _state.value = current.copy(isSelectionMode = true)
+    }
+
     fun toggleSelection(songId: Long) {
         val current = _state.value as? State.Success ?: return
         val newSelected = current.selectedIds.toMutableSet()
@@ -132,7 +137,6 @@ class SongLibraryViewModel(
             newSelected.add(songId)
         }
         
-        // If we toggled something, we ARE in selection mode
         val isMode = true 
         val newItems = current.items.map { it.copy(isSelected = newSelected.contains(it.song.id())) }
         

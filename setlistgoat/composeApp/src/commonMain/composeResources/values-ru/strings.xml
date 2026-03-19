@@ -73,6 +73,7 @@
     <string name="tooltip_bulk_ready">Отметить как готовые</string>
     <string name="tooltip_bulk_rehearsal">В процессе</string>
     <string name="tooltip_bulk_draft">Отметить как набросок</string>
+    <string name="tooltip_select_multiple">Выбрать несколько песен</string>
 
     <string name="report_copy">📋 Копировать текст</string>
     <string name="report_share">📤 Поделиться файлом</string>
@@ -117,7 +118,7 @@
     <string name="setlist_add_song_hint">Поиск песни для добавления…</string>
     <string name="setlist_add_label">Добавить заголовок (Сет 1, Антракт…)</string>
     <string name="setlist_item_remove">Удалить из списка</string>
-    <string name="setlist_smart_mixer">Умный миксер</string>
+    <string name="setlist_smart_mixer">Случайные песни</string>
 
     <string name="settings_title">Настройки</string>
     <string name="settings_appearance">Внешний вид</string>

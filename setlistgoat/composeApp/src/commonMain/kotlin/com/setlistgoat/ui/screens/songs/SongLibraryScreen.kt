@@ -4,15 +4,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -61,7 +60,7 @@ fun SongLibraryScreen(
                             tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_cancel_selection)) } },
                             state = rememberTooltipState()
                         ) {
-                            IconButton(onClick = viewModel::clearSelection) {
+                            IconButton(onClick = viewModel::exitSelectionMode) {
                                 Icon(Icons.Default.Close, stringResource(Res.string.tooltip_cancel_selection))
                             }
                         }
@@ -83,6 +82,17 @@ fun SongLibraryScreen(
                             }
                         }
                     } else {
+                        Box {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_select_multiple)) } },
+                                state = rememberTooltipState()
+                            ) {
+                                IconButton(onClick = viewModel::enterSelectionMode) {
+                                    Icon(Icons.AutoMirrored.Filled.PlaylistAddCheck, stringResource(Res.string.tooltip_select_multiple))
+                                }
+                            }
+                        }
                         Box {
                             TooltipBox(
                                 positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -311,7 +321,7 @@ private fun BulkActionItem(icon: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SongItem(
     item: SongLibraryViewModel.SongWithVariants,
@@ -364,10 +374,7 @@ private fun SongItem(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(
-                    onClick = { if (isSelectionMode) onToggleSelection() else onEdit() },
-                    onLongClick = { if (!isSelectionMode) onToggleSelection() }
-                ),
+                .clickable { if (isSelectionMode) onToggleSelection() else onEdit() },
             colors = CardDefaults.cardColors(
                 containerColor = if (item.isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) 
                                  else MaterialTheme.colorScheme.surfaceVariant
