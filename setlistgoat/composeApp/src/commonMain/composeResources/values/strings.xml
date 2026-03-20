@@ -143,6 +143,7 @@
     <string name="settings_ui_show_energy_setlist">Show Energy in Setlist</string>
     <string name="settings_ui_show_bpm_setlist">Show BPM in Setlist</string>
     <string name="settings_ui_show_key_setlist">Show Key in Setlist</string>
+    <string name="settings_ui_show_artist_setlist">Show Artist in Setlist</string>
     <string name="settings_report_date">Date</string>
     <string name="settings_report_structure">Structure</string>
     <string name="settings_report_duration">Duration</string>

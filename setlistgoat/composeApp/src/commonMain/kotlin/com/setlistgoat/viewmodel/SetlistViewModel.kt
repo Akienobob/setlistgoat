@@ -30,6 +30,9 @@ class SetlistViewModel(
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
+    // Guard to prevent multiple simultaneous reorders
+    private var isReordering = false
+
     // Храним ссылку на SongLibraryViewModel для обновления после импорта
     var songLibraryViewModel: SongLibraryViewModel? = null
 
@@ -156,11 +159,16 @@ class SetlistViewModel(
     }
 
     fun commitReorder() {
+        if (isReordering) return // Prevent concurrent reorder commits
+        
         val setlistId = _detailState.value.setlist?.id() ?: return
         val itemIds = _detailState.value.items.map { it.id() }
+        
         scope.launch {
+            isReordering = true
             runCatching { setlistService.reorderItems(setlistId, itemIds) }
                 .onFailure { e -> _detailState.update { it.copy(error = "Reorder failed: ${e.message}") } }
+                .also { isReordering = false }
         }
     }
 

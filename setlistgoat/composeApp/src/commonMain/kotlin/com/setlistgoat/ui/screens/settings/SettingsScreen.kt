@@ -111,6 +111,12 @@ fun SettingsScreen(appViewModel: AppViewModel) {
                     defaultValue = true,
                     settingsService = settingsService
                 )
+                SettingsCheckboxItem(
+                    title = stringResource(Res.string.settings_ui_show_artist_setlist),
+                    settingsKey = "ui.showArtistInSetlist",
+                    defaultValue = true,
+                    settingsService = settingsService
+                )
             }
 
             // --- Report Configuration ---

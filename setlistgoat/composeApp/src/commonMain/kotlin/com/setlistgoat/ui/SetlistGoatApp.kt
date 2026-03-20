@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.setlistgoat.ui.screens.metronome.MetronomeScreen
 import com.setlistgoat.ui.screens.setlists.SetlistsScreen
 import com.setlistgoat.ui.screens.songs.SongEditorScreen
@@ -106,6 +107,8 @@ private fun MainAppContent(appViewModel: AppViewModel, screen: AppViewModel.Scre
 
         Scaffold(
             containerColor = Color.Transparent,
+            // ВАЖНО: Отключаем автоматические отступы Scaffold, чтобы убрать лишнее пустое место снизу
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 if (isRootScreen) {
                     BottomAppBar(appViewModel, screen, darkTheme)
@@ -205,7 +208,7 @@ private fun BottomAppBar(
     )
 
     Surface(
-        color = if (darkTheme) Color.Black.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.8f),
+        color = Color.Transparent,
         tonalElevation = 0.dp
     ) {
         Box(
@@ -217,7 +220,7 @@ private fun BottomAppBar(
             Row(
                 modifier = Modifier
                     .widthIn(max = 800.dp)
-                    .height(80.dp),
+                    .padding(vertical = 4.dp), 
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -232,8 +235,8 @@ private fun BottomAppBar(
 
                     Box(
                         modifier = Modifier
-                            .width(90.dp)
-                            .fillMaxHeight()
+                            .width(80.dp)
+                            .wrapContentHeight()
                             .clip(MaterialTheme.shapes.medium)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -257,7 +260,7 @@ private fun BottomAppBar(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 64.dp, height = 32.dp)
+                                    .size(width = 48.dp, height = 24.dp)
                                     .clip(CircleShape)
                                     .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else Color.Transparent),
                                 contentAlignment = Alignment.Center
@@ -265,16 +268,18 @@ private fun BottomAppBar(
                                 Icon(
                                     item.icon,
                                     contentDescription = item.labelRes?.let { stringResource(it) } ?: "Settings",
-                                    tint = if (selected) MaterialTheme.colorScheme.primary else Color.Gray
+                                    tint = if (selected) MaterialTheme.colorScheme.primary else (if(darkTheme) Color.Gray else Color.DarkGray),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                             
                             item.labelRes?.let { res ->
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = stringResource(res),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Gray,
+                                    fontSize = 10.sp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else (if(darkTheme) Color.Gray else Color.DarkGray),
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                 )
                             }

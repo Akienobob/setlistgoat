@@ -141,6 +141,7 @@
     <string name="settings_ui_show_energy_setlist">Драйв в сет-листе</string>
     <string name="settings_ui_show_bpm_setlist">BPM в сет-листе</string>
     <string name="settings_ui_show_key_setlist">Тональность в сет-листе</string>
+    <string name="settings_ui_show_artist_setlist">Артист в сет-листе</string>
     <string name="settings_report_date">Дата</string>
     <string name="settings_report_structure">Секции</string>
     <string name="settings_report_duration">Длительность</string>

@@ -145,6 +145,7 @@
     <string name="settings_ui_show_energy_setlist">Energie in Setlist</string>
     <string name="settings_ui_show_bpm_setlist">BPM in Setliste</string>
     <string name="settings_ui_show_key_setlist">Tonart in Setliste</string>
+    <string name="settings_ui_show_artist_setlist">Interpret in Setliste</string>
     <string name="settings_report_date">Datum</string>
     <string name="settings_report_structure">Abschnitte</string>
     <string name="settings_report_duration">Dauer</string>

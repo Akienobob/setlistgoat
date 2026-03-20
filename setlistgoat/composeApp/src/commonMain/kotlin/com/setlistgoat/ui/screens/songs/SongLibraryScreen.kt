@@ -409,7 +409,7 @@ private fun SongItem(
 
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp).weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Bottom // Кнопки теперь снизу, на уровне Артиста/Метаданных
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -453,15 +453,15 @@ private fun SongItem(
                     }
 
                     if (!isSelectionMode) {
-                        Row {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Box {
                                 TooltipBox(
                                     positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                                     tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_share_export)) } },
                                     state = rememberTooltipState()
                                 ) {
-                                    IconButton(onClick = { showShareMenu = true }) {
-                                        Icon(Icons.Default.Share, null, tint = MaterialTheme.colorScheme.primary)
+                                    IconButton(onClick = { showShareMenu = true }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Default.Share, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                     }
                                 }
                                 DropdownMenu(expanded = showShareMenu, onDismissRequest = { showShareMenu = false }) {
@@ -476,8 +476,8 @@ private fun SongItem(
                                 tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_structure_cues)) } },
                                 state = rememberTooltipState()
                             ) {
-                                IconButton(onClick = { onStructure(null) }) {
-                                    Icon(Icons.Default.Notes, null, tint = MaterialTheme.colorScheme.primary)
+                                IconButton(onClick = { onStructure(null) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Default.Notes, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                 }
                             }
                             TooltipBox(
@@ -485,8 +485,8 @@ private fun SongItem(
                                 tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_delete_song)) } },
                                 state = rememberTooltipState()
                             ) {
-                                IconButton(onClick = { showDeleteDialog = true }) { 
-                                    Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                                IconButton(onClick = { showDeleteDialog = true }, modifier = Modifier.size(32.dp)) { 
+                                    Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
                                 }
                             }
                         }
