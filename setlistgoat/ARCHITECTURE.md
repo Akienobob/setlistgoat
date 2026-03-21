@@ -4,7 +4,7 @@
 Проект построен на базе Kotlin Multiplatform (KMP) с разделением на бизнес-логику и UI.
 
 1. **`:backend`** (Java 21):
-   - Содержит доменные сущности (Song, Setlist, SongSection, SongVariant).
+   - Содержит доменные сущности (Song, Setlist, SetlistItem, SongSection, SongVariant).
    - Инфраструктура: SQLite через JDBC (`JdbcHelper`).
    - DI: `ApplicationContext` управляет всеми репозиториями и сервисами.
    - Ключевые сервисы: `SongService`, `SetlistService`, `StructureService`, `ExportService`, `VariantService`.
@@ -28,7 +28,12 @@
 
 ### Система Экспорта и Импорта
 - **HTML/PDF**: Генерация отчетов происходит на уровне `commonMain` через `ReportGenerator`.
-- **JSON**: Поддержка полного бэкапа и импорта. Импортер в `ExportService` является "всеядным" (поддерживает массивы песен, одиночные объекты и вложенные структуры) и адаптирован для Android через Jackson Mix-ins/Annotations.
+- **JSON**: Поддержка полного бэкапа и импорта. Импортер в `ExportService` адаптирован для Android через Jackson Mix-ins/Annotations.
+
+### UI и UX (Mobile First)
+- **Compact Row Design**: Использование 3-строчной структуры для элементов списков (Название, Артист, Метаданные) для экономии места на мобильных экранах.
+- **Dynamic Insets**: Ручное управление `contentWindowInsets` в `Scaffold` для минимизации высоты навигационных панелей.
+- **Stable Drag & Drop**: Применение `rememberUpdatedState` и анимаций `animateItem()` для надежной сортировки элементов в сетлисте.
 
 ### Хранение данных
 - База данных SQLite (`setlist-goat.db`).
