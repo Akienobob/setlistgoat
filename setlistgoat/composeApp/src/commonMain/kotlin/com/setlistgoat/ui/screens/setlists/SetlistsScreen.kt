@@ -1,17 +1,15 @@
 package com.setlistgoat.ui.screens.setlists
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
@@ -21,13 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.setlistgoat.domain.Setlist
 import com.setlistgoat.domain.SetlistItem
 import com.setlistgoat.domain.Song
@@ -36,11 +31,11 @@ import com.setlistgoat.ui.utils.PlatformBackHandler
 import com.setlistgoat.util.PlatformFileHandler
 import com.setlistgoat.viewmodel.AppViewModel
 import com.setlistgoat.viewmodel.SetlistViewModel
-import org.jetbrains.compose.resources.stringResource
-import setlistgoat.composeapp.generated.resources.*
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
+import setlistgoat.composeapp.generated.resources.*
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -58,11 +53,11 @@ private fun formatDuration(seconds: Long): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetlistsScreen(
-    viewModel: SetlistViewModel, 
+    viewModel: SetlistViewModel,
     appViewModel: AppViewModel,
     fileHandler: PlatformFileHandler
 ) {
-    val listState   by viewModel.listState.collectAsState()
+    val listState by viewModel.listState.collectAsState()
     val detailState by viewModel.detailState.collectAsState()
 
     val isDetailOpen = detailState.setlist != null
@@ -197,10 +192,10 @@ private fun SetlistListScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { 
+                    onClick = {
                         val count = songCount.toIntOrNull() ?: 10
                         onGenerateRandom(mixName, count, onlyReady)
-                        showRandomDialog = false 
+                        showRandomDialog = false
                     },
                     enabled = mixName.isNotBlank() && (songCount.toIntOrNull() ?: 0) > 0
                 ) { Text("Generate") }
@@ -213,7 +208,7 @@ private fun SetlistListScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { 
+        topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.setlists_title), color = MaterialTheme.colorScheme.onSurface) },
                 actions = {
@@ -231,7 +226,7 @@ private fun SetlistListScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            ) 
+            )
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
@@ -255,7 +250,7 @@ private fun SetlistListScreen(
                         ) {
                             itemsIndexed(state.setlists, key = { _, setlist -> setlist.id() }) { _, setlist ->
                                 SetlistCard(
-                                    setlist = setlist, 
+                                    setlist = setlist,
                                     onClick = { onOpen(setlist.id()) },
                                     onDelete = { onDelete(setlist.id()) },
                                     onCopyReport = { onCopyReport(setlist.id()) },
@@ -275,8 +270,8 @@ private fun SetlistListScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SetlistCard(
-    setlist: Setlist, 
-    onClick: () -> Unit, 
+    setlist: Setlist,
+    onClick: () -> Unit,
     onDelete: () -> Unit,
     onCopyReport: () -> Unit,
     onShareReport: () -> Unit,
@@ -320,15 +315,15 @@ private fun SetlistCard(
                 Text(setlist.name(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 if (!setlist.notes().isNullOrBlank()) {
                     Text(
-                        setlist.notes()!!, 
-                        style = MaterialTheme.typography.bodySmall, 
+                        setlist.notes()!!,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         maxLines = 1,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
-            
+
             Box {
                 TooltipBox(
                     positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -470,7 +465,7 @@ private fun SetlistDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { 
+                title = {
                     Column {
                         Text(setlist.name(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Text(stringResource(Res.string.setlist_total_time, formatDuration(state.totalDurationSeconds)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -604,19 +599,22 @@ private fun ReorderableList(
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         onMove(from.index, to.index)
     }
-
-    val songNumbers by remember {
-        derivedStateOf {
-            val map = mutableMapOf<Long, Int>()
-            var count = 0
-            items.forEach {
-                if (it.itemType() == SetlistItem.ItemType.SONG) {
-                    count++
-                    map[it.id()] = count
-                }
-            }
-            map
+    LaunchedEffect(reorderableLazyListState.isAnyItemDragging) {
+        if (!reorderableLazyListState.isAnyItemDragging) {
+            onCommit()
         }
+    }
+
+    val songNumbers = run {
+        val map = mutableMapOf<Long, Int>()
+        var count = 0
+        items.forEach {
+            if (it.itemType() == SetlistItem.ItemType.SONG) {
+                count++
+                map[it.id()] = count
+            }
+        }
+        map
     }
 
     LazyColumn(
@@ -625,7 +623,7 @@ private fun ReorderableList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        itemsIndexed(items, key = { _, item -> item.id() }) { index, item ->
+        itemsIndexed(items, key = { _, item -> item.id() }) { _, item ->
             val song = allSongs.find { it.id() == item.songId() }
             val currentNumber = songNumbers[item.id()] ?: 0
             val variants = song?.let { songVariants[it.id()] } ?: emptyList()
@@ -639,9 +637,8 @@ private fun ReorderableList(
                     availableVariants = variants,
                     appViewModel = appViewModel,
                     isDragging = isDragging,
-                    isTarget = false,
                     itemNumber = currentNumber,
-                    cardModifier = Modifier.draggableHandle(onDragStopped = { onCommit() }),
+                    cardModifier = Modifier.longPressDraggableHandle(),
                     onRemove = { onRemove(item.id()) },
                     onUpdateNotes = { onUpdateItemNotes(item.id(), it) },
                     onUpdateVariant = { onUpdateVariant(item.id(), it) },
@@ -655,13 +652,12 @@ private fun ReorderableList(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SetlistItemRow(
-    item: SetlistItem, 
+    item: SetlistItem,
     song: Song?,
     variant: SongVariant?,
     availableVariants: List<SongVariant>,
     appViewModel: AppViewModel,
     isDragging: Boolean,
-    isTarget: Boolean,
     itemNumber: Int,
     cardModifier: Modifier = Modifier,
     onRemove: () -> Unit,
@@ -671,7 +667,7 @@ private fun SetlistItemRow(
 ) {
     val isLabel = item.itemType() == SetlistItem.ItemType.HEADER
     val settingsService = appViewModel.context.settingsService()
-    
+
     val showBpmInSetlist = settingsService.getBoolean("ui.showBpmInSetlist", true)
     val showKeyInSetlist = settingsService.getBoolean("ui.showKeyInSetlist", true)
     val showEnergyInSetlist = settingsService.getBoolean("ui.showEnergyInSetlist", true)
@@ -682,7 +678,7 @@ private fun SetlistItemRow(
     var notesText by remember { mutableStateOf(item.performanceNotes() ?: "") }
 
     val statusColor = song?.let { s ->
-        when(s.status()) {
+        when (s.status()) {
             "READY" -> Color(0xFF4CAF50)
             "REHEARSAL" -> Color(0xFFFFC107)
             "DRAFT" -> Color(0xFFF44336)
@@ -692,237 +688,237 @@ private fun SetlistItemRow(
 
     Card(
         modifier = Modifier
-            .fillMaxWidth().then(cardModifier)
+            .fillMaxWidth()
+            .then(cardModifier)
             .shadow(if (isDragging) 12.dp else 0.dp, shape = MaterialTheme.shapes.medium),
         colors = CardDefaults.cardColors(
-            containerColor = if (isLabel) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) 
-                             else MaterialTheme.colorScheme.surfaceVariant
+            containerColor = if (isLabel) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+            else MaterialTheme.colorScheme.surfaceVariant
         ),
         border = if (isLabel) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)) else null
     ) {
-        Box {
-            // Target highlight overlay
-            if (isTarget) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!isLabel && showStatusInSetlist && statusColor != Color.Transparent) {
                 Box(
-                    Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.25f))
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(60.dp)
+                        .background(statusColor)
                 )
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (!isLabel && showStatusInSetlist && statusColor != Color.Transparent) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(60.dp)
-                            .background(statusColor)
-                    )
-                }
+            if (!isLabel && itemNumber > 0) {
+                Text(
+                    text = itemNumber.toString(),
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
-                if (!isLabel && itemNumber > 0) {
-                    Text(
-                        text = itemNumber.toString(),
-                        modifier = Modifier.padding(start = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Column(modifier = Modifier.padding(12.dp).weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                    tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_drag_handle)) } },
-                                    state = rememberTooltipState()
-                                ) {
-                                    Icon(
-                                        Icons.Default.DragHandle,
-                                        null,
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                        modifier = Modifier.padding(end = 8.dp)
-                                    )
-                                }
-                                }
-
-                                if (isLabel) {
-                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                        Text(
-                                            item.performanceNotes()?.uppercase() ?: "", 
-                                            style = MaterialTheme.typography.titleSmall, 
-                                            fontWeight = FontWeight.ExtraBold, 
-                                            color = MaterialTheme.colorScheme.primary,
-                                            letterSpacing = 2.sp
-                                        )
-                                    }
-                                } else {
-                                    // LINE 1: Title
-                                    Text(
-                                        song?.title() ?: "Unknown", 
-                                        style = MaterialTheme.typography.bodyLarge, 
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable { song?.let { onSongClick(it.id()) } }
-                                    )
-                                }
+            Column(modifier = Modifier.padding(12.dp).weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_drag_handle)) } },
+                                state = rememberTooltipState()
+                            ) {
+                                Icon(
+                                    Icons.Default.DragHandle,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
                             }
 
-                            if (!isLabel) {
-                                // LINE 2: Artist (на второй строке, как в библиотеке)
-                                if (showArtistInSetlist) {
-                                    song?.artist()?.let { 
-                                        Text(
-                                            it, 
-                                            style = MaterialTheme.typography.bodySmall, 
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                            modifier = Modifier.padding(start = 32.dp, top = 2.dp)
-                                        ) 
-                                    }
+                            if (isLabel) {
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        item.performanceNotes()?.uppercase() ?: "",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        letterSpacing = 2.sp
+                                    )
                                 }
-
-                                // LINE 3: Metadata chips
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically, 
-                                    modifier = Modifier.padding(start = 32.dp, top = 4.dp)
-                                ) {
-                                    val effectiveBpm = variant?.bpmOverride() ?: song?.bpm()
-                                    val effectiveKey = variant?.keyOverride() ?: song?.key()
-                                    val energyLevel = song?.energyLevel() ?: 0
-
-                                    if (showBpmInSetlist && effectiveBpm != null && effectiveBpm > 0) {
-                                        Text("$effectiveBpm BPM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-
-                                    if (showKeyInSetlist && !effectiveKey.isNullOrBlank()) {
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                                        ) {
-                                            Text(
-                                                effectiveKey, 
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                                style = MaterialTheme.typography.labelSmall, 
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                    
-                                    if (showEnergyInSetlist && energyLevel > 0 && energyLevel != 5) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Bolt, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.secondary)
-                                            Text("$energyLevel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-
-                                    val duration = variant?.durationSeconds() ?: song?.durationSeconds() ?: 0
-                                    if (duration > 0) {
-                                        val m = duration / 60
-                                        val s = duration % 60
-                                        Text("${m}:${s.toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                                    }
-
-                                    if (availableVariants.size > 1) {
-                                        Spacer(Modifier.width(16.dp))
-                                        var expanded by remember { mutableStateOf(false) }
-                                        Box {
-                                            Surface(
-                                                onClick = { expanded = true },
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                                shape = MaterialTheme.shapes.extraSmall
-                                            ) {
-                                                Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(variant?.name() ?: "Original", style = MaterialTheme.typography.labelSmall)
-                                                    Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(14.dp))
-                                                }
-                                            }
-                                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Original") },
-                                                    onClick = { onUpdateVariant(null); expanded = false }
-                                                )
-                                                availableVariants.filter { it.name() != "Original" }.forEach { v ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(v.name()) },
-                                                        onClick = { onUpdateVariant(v.id()); expanded = false }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                            } else {
+                                Text(
+                                    song?.title() ?: "Unknown",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { song?.let { onSongClick(it.id()) } }
+                                )
                             }
                         }
 
-                        // ACTION BUTTONS: Уменьшенные и выровненные по низу основной строки
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
-                            if (!isLabel) {
-                                TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                    tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_edit_item_notes)) } },
-                                    state = rememberTooltipState()
-                                ) {
-                                    IconButton(onClick = { showNotesField = !showNotesField }, modifier = Modifier.size(32.dp)) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.Notes,
-                                            contentDescription = stringResource(Res.string.tooltip_edit_item_notes),
-                                            tint = if (notesText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                        if (!isLabel) {
+                            if (showArtistInSetlist) {
+                                song?.artist()?.let {
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                        modifier = Modifier.padding(start = 32.dp, top = 2.dp)
+                                    )
                                 }
                             }
 
-                            TooltipBox(
-                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_remove_item)) } },
-                                state = rememberTooltipState()
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = 32.dp, top = 4.dp)
                             ) {
-                                IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                                    Icon(
-                                        Icons.Default.RemoveCircleOutline, 
-                                        stringResource(Res.string.setlist_item_remove), 
-                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
-                                        modifier = Modifier.size(20.dp)
+                                val effectiveBpm = variant?.bpmOverride() ?: song?.bpm()
+                                val effectiveKey = variant?.keyOverride() ?: song?.key()
+                                val energyLevel = song?.energyLevel() ?: 0
+
+                                if (showBpmInSetlist && effectiveBpm != null && effectiveBpm > 0) {
+                                    Text("$effectiveBpm BPM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+
+                                if (showKeyInSetlist && !effectiveKey.isNullOrBlank()) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                        shape = MaterialTheme.shapes.extraSmall,
+                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                                    ) {
+                                        Text(
+                                            effectiveKey,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                }
+
+                                if (showEnergyInSetlist && energyLevel > 0 && energyLevel != 5) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Bolt, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.secondary)
+                                        Text("$energyLevel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                }
+
+                                val duration = variant?.durationSeconds() ?: song?.durationSeconds() ?: 0
+                                if (duration > 0) {
+                                    val m = duration / 60
+                                    val s = duration % 60
+                                    Text(
+                                        "${m}:${s.toString().padStart(2, '0')}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                     )
+                                }
+
+                                if (availableVariants.size > 1) {
+                                    Spacer(Modifier.width(16.dp))
+                                    var expanded by remember { mutableStateOf(false) }
+                                    Box {
+                                        Surface(
+                                            onClick = { expanded = true },
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                            shape = MaterialTheme.shapes.extraSmall
+                                        ) {
+                                            Row(
+                                                Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(variant?.name() ?: "Original", style = MaterialTheme.typography.labelSmall)
+                                                Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                            DropdownMenuItem(
+                                                text = { Text("Original") },
+                                                onClick = { onUpdateVariant(null); expanded = false }
+                                            )
+                                            availableVariants.filter { it.name() != "Original" }.forEach { v ->
+                                                DropdownMenuItem(
+                                                    text = { Text(v.name()) },
+                                                    onClick = { onUpdateVariant(v.id()); expanded = false }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    if (!isLabel) {
-                        AnimatedVisibility(visible = showNotesField) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+                        if (!isLabel) {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_edit_item_notes)) } },
+                                state = rememberTooltipState()
                             ) {
-                                TextField(
-                                    value = notesText,
-                                    onValueChange = { notesText = it },
-                                    modifier = Modifier.weight(1f),
-                                    placeholder = { Text("Item specific notes / directions...", fontSize = 12.sp) },
-                                    textStyle = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                        unfocusedIndicatorColor = Color.Transparent
-                                    ),
-                                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = { onUpdateNotes(notesText) })
+                                IconButton(onClick = { showNotesField = !showNotesField }, modifier = Modifier.size(32.dp)) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Notes,
+                                        contentDescription = stringResource(Res.string.tooltip_edit_item_notes),
+                                        tint = if (notesText.isNotBlank()) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text(stringResource(Res.string.tooltip_remove_item)) } },
+                            state = rememberTooltipState()
+                        ) {
+                            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+                                Icon(
+                                    Icons.Default.RemoveCircleOutline,
+                                    stringResource(Res.string.setlist_item_remove),
+                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                if (notesText != (item.performanceNotes() ?: "")) {
-                                    IconButton(onClick = { onUpdateNotes(notesText) }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Default.Save, "Save notes", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                    }
+                            }
+                        }
+                    }
+                }
+
+                if (!isLabel) {
+                    AnimatedVisibility(visible = showNotesField) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextField(
+                                value = notesText,
+                                onValueChange = { notesText = it },
+                                modifier = Modifier.weight(1f),
+                                placeholder = { Text("Item specific notes / directions...", fontSize = 12.sp) },
+                                textStyle = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                    unfocusedIndicatorColor = Color.Transparent
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { onUpdateNotes(notesText) })
+                            )
+                            if (notesText != (item.performanceNotes() ?: "")) {
+                                IconButton(onClick = { onUpdateNotes(notesText) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(
+                                        Icons.Default.Save,
+                                        "Save notes",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
@@ -931,7 +927,7 @@ private fun SetlistItemRow(
             }
         }
     }
-
+}
 
 @Composable
 private fun AddSongDialog(
@@ -941,9 +937,9 @@ private fun AddSongDialog(
     onCreateAndAdd: (String) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val filteredSongs = songs.filter { 
-        it.title().contains(searchQuery, ignoreCase = true) || 
-        (it.artist()?.contains(searchQuery, ignoreCase = true) == true)
+    val filteredSongs = songs.filter {
+        it.title().contains(searchQuery, ignoreCase = true) ||
+                (it.artist()?.contains(searchQuery, ignoreCase = true) == true)
     }
 
     AlertDialog(
@@ -957,9 +953,13 @@ private fun AddSongDialog(
                     placeholder = { Text(stringResource(Res.string.setlist_add_song_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    trailingIcon = { if (searchQuery.isNotEmpty()) IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Clear, null) } }
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Clear, null) }
+                        }
+                    }
                 )
-                
+
                 Spacer(Modifier.height(8.dp))
 
                 if (filteredSongs.isEmpty() && searchQuery.isNotBlank()) {

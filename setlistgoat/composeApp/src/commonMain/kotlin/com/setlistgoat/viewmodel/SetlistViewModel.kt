@@ -31,6 +31,7 @@ class SetlistViewModel(
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     // Guard to prevent multiple simultaneous reorders
+    @Volatile
     private var isReordering = false
 
     // Храним ссылку на SongLibraryViewModel для обновления после импорта
