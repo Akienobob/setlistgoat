@@ -41,6 +41,8 @@ import setlistgoat.composeapp.generated.resources.*
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private fun formatDuration(seconds: Long): String {
     val h = seconds / 3600
@@ -598,25 +600,23 @@ private fun ReorderableList(
     onSongClick: (Long) -> Unit
 ) {
     val lazyListState = rememberLazyListState()
-    var draggingIndex by remember { mutableStateOf<Int?>(null) }
-    var draggingOffset by remember { mutableStateOf(0f) }
-    var targetIndex by remember { mutableStateOf<Int?>(null) }
 
-    // ВСЕГДА видим актуальный список и callback-и
-    val currentItems by rememberUpdatedState(items)
-    val currentOnMove by rememberUpdatedState(onMove)
+    val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        onMove(from.index, to.index)
+    }
 
-    // Calculate stable song numbers based on the items list
-    val songNumbers = remember(items) {
-        val map = mutableMapOf<Long, Int>()
-        var count = 0
-        items.forEach {
-            if (it.itemType() == SetlistItem.ItemType.SONG) {
-                count++
-                map[it.id()] = count
+    val songNumbers by remember {
+        derivedStateOf {
+            val map = mutableMapOf<Long, Int>()
+            var count = 0
+            items.forEach {
+                if (it.itemType() == SetlistItem.ItemType.SONG) {
+                    count++
+                    map[it.id()] = count
+                }
             }
+            map
         }
-        map
     }
 
     LazyColumn(
@@ -626,87 +626,22 @@ private fun ReorderableList(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         itemsIndexed(items, key = { _, item -> item.id() }) { index, item ->
-            val isDragging = draggingIndex == index
-            val isTarget = targetIndex == index && !isDragging
-            val zIndex = if (isDragging) 2f else 0f
-            
             val song = allSongs.find { it.id() == item.songId() }
             val currentNumber = songNumbers[item.id()] ?: 0
-
             val variants = song?.let { songVariants[it.id()] } ?: emptyList()
             val currentVariant = item.variantId()?.let { vid -> variants.find { it.id() == vid } }
 
-            Box(
-                modifier = Modifier
-                    .zIndex(zIndex)
-                    .graphicsLayer {
-                        translationY = if (isDragging) draggingOffset else 0f
-                        scaleX = if (isDragging) 1.05f else 1f
-                        scaleY = if (isDragging) 1.05f else 1f
-                        alpha = if (isDragging) 0.85f else 1f
-                    }
-                    .animateItem() 
-                    .pointerInput(item.id()) { // Привязываем жест к ID элемента
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { 
-                                draggingIndex = index 
-                                targetIndex = index
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                draggingOffset += dragAmount.y
-                                
-                                val layoutInfo = lazyListState.layoutInfo
-                                val visibleItems = layoutInfo.visibleItemsInfo
-                                val currentItemInfo = visibleItems.find { it.key == item.id() }
-                                
-                                if (currentItemInfo != null) {
-                                    val currentCenter = currentItemInfo.offset + (currentItemInfo.size / 2) + draggingOffset
-                                    val newTarget = visibleItems.minByOrNull { 
-                                        val itemCenter = it.offset + (it.size / 2)
-                                        kotlin.math.abs(currentCenter - itemCenter)
-                                    }?.index
-                                    
-                                    if (newTarget != null) {
-                                        targetIndex = newTarget
-                                    }
-                                }
-                            },
-                            onDragEnd = {
-                                try {
-                                    val startIdx = draggingIndex
-                                    val endIdx = targetIndex
-                                    if (startIdx != null && endIdx != null && startIdx != endIdx) {
-                                        // Проверяем актуальные границы списка
-                                        if (startIdx in currentItems.indices && endIdx in currentItems.indices) {
-                                            currentOnMove(startIdx, endIdx)
-                                            onCommit()
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                } finally {
-                                    draggingIndex = null
-                                    draggingOffset = 0f
-                                    targetIndex = null
-                                }
-                            },
-                            onDragCancel = {
-                                draggingIndex = null
-                                draggingOffset = 0f
-                                targetIndex = null
-                            }
-                        )
-                    }
-            ) {
+            ReorderableItem(reorderableLazyListState, key = item.id()) { isDragging ->
                 SetlistItemRow(
-                    item = item, 
+                    item = item,
                     song = song,
                     variant = currentVariant,
                     availableVariants = variants,
                     appViewModel = appViewModel,
                     isDragging = isDragging,
-                    isTarget = isTarget,
+                    isTarget = false,
                     itemNumber = currentNumber,
+                    cardModifier = Modifier.draggableHandle(onDragStopped = { onCommit() }),
                     onRemove = { onRemove(item.id()) },
                     onUpdateNotes = { onUpdateItemNotes(item.id(), it) },
                     onUpdateVariant = { onUpdateVariant(item.id(), it) },
@@ -728,6 +663,7 @@ private fun SetlistItemRow(
     isDragging: Boolean,
     isTarget: Boolean,
     itemNumber: Int,
+    cardModifier: Modifier = Modifier,
     onRemove: () -> Unit,
     onUpdateNotes: (String) -> Unit,
     onUpdateVariant: (Long?) -> Unit,
@@ -756,7 +692,7 @@ private fun SetlistItemRow(
 
     Card(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth().then(cardModifier)
             .shadow(if (isDragging) 12.dp else 0.dp, shape = MaterialTheme.shapes.medium),
         colors = CardDefaults.cardColors(
             containerColor = if (isLabel) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) 
@@ -805,11 +741,12 @@ private fun SetlistItemRow(
                                     state = rememberTooltipState()
                                 ) {
                                     Icon(
-                                        Icons.Default.DragHandle, 
-                                        null, 
+                                        Icons.Default.DragHandle,
+                                        null,
                                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                         modifier = Modifier.padding(end = 8.dp)
                                     )
+                                }
                                 }
 
                                 if (isLabel) {
@@ -994,7 +931,7 @@ private fun SetlistItemRow(
             }
         }
     }
-}
+
 
 @Composable
 private fun AddSongDialog(

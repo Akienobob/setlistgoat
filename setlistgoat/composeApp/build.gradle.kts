@@ -27,6 +27,7 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.0")
             implementation(project(":backend"))
             implementation(compose.materialIconsExtended)
+            implementation("sh.calvin.reorderable:reorderable:2.4.0")
         }
 
         androidMain.dependencies {
